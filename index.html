@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#060607">
+  <title>Quick Tap — Smart NFC Profile Studio</title>
+  <link id="qtFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='2' y='2' width='32' height='32' rx='9' fill='%230b0b0d' stroke='%23d4af37' stroke-width='2.5'/%3E%3Cpath d='M12.5 23.5c0-6.075 4.925-11 11-11' stroke='%23f7df8d' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3Cpath d='M16.5 23.5c0-3.866 3.134-7 7-7' stroke='%23d4af37' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='22.8' cy='22.8' r='2.4' fill='%23f7df8d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Top Navbar -->
+  <header class="top-nav">
+    <div class="nav-left">
+      <button type="button" class="brand-btn" id="brandHomeBtn" aria-label="Quick Tap Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="navGold" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#F7DF8D"/>
+                <stop offset="50%" stop-color="#D4AF37"/>
+                <stop offset="100%" stop-color="#9A7209"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="32" height="32" rx="9" fill="#0B0B0D" stroke="url(#navGold)" stroke-width="2"/>
+            <path d="M12.5 23.5c0-6.075 4.925-11 11-11" stroke="url(#navGold)" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M16.5 23.5c0-3.866 3.134-7 7-7" stroke="url(#navGold)" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="22.8" cy="22.8" r="2.2" fill="url(#navGold)"/>
+            <path d="M10.5 13.5l3-3" stroke="url(#navGold)" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+          </svg>
+        </span>
+        <span class="brand-wordmark">Quick Tap</span>
+      </button>
+
+      <nav class="nav-links" aria-label="Primary">
+        <button type="button" class="nav-link" data-nav="home" data-i18n="home">Home</button>
+        <button type="button" class="nav-link" data-nav="pricing" data-i18n="pricing">Pricing</button>
+        <button type="button" class="nav-link" data-nav="support" data-i18n="support">Support</button>
+      </nav>
+    </div>
+
+    <div class="nav-right">
+      <button type="button" class="nav-logout-btn" id="navLogoutBtn" title="Logout">Logout</button>
+      <button type="button" class="nav-avatar-btn" id="navAvatarBtn" title="Account &amp; Logout" aria-label="Account"></button>
+    </div>
+  </header>
+
+  <!-- Sub-Navigation Tabs (Profile / Links / Design / Share / Preview) -->
+  <nav class="sub-tabs" id="subTabs" aria-label="Editor sections">
+    <button type="button" class="sub-tab active" data-tab="profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+      <span data-i18n="tabProfile">Profile</span>
+    </button>
+    <button type="button" class="sub-tab" data-tab="links">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.2 4.7"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.63-1.63"/></svg>
+      <span data-i18n="tabLinks">Links</span>
+    </button>
+    <button type="button" class="sub-tab" data-tab="design">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span data-i18n="tabDesign">Design</span>
+    </button>
+    <button type="button" class="sub-tab" data-tab="share">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+      <span data-i18n="tabShare">Share</span>
+    </button>
+    <button type="button" class="sub-tab" data-tab="preview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><circle cx="7" cy="6.5" r="0.8" fill="currentColor"/><circle cx="10" cy="6.5" r="0.8" fill="currentColor"/></svg>
+      <span data-i18n="tabPreview">Preview</span>
+    </button>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="main-area" id="mainArea"></main>
+
+  <!-- Exit button shown only in Public NFC Card Mode -->
+  <button type="button" class="public-exit-fab hidden" id="publicExitFab">← Back to Studio</button>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4>Quick Tap</h4>
+        <button type="button" data-info-modal="Contact Quick Tap">Contact</button>
+        <button type="button" data-info-modal="Report Abuse">Report Abuse</button>
+        <button type="button" data-info-modal="Vulnerability Disclosure Policy">Vulnerability Disclosure Policy</button>
+        <div class="footer-lang">
+          <label for="langSelect" style="font-size:.76rem;display:block;margin-bottom:4px;color:var(--text-muted)">Choose language:</label>
+          <select id="langSelect" aria-label="Choose language">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="es">Español (Spanish)</option>
+          </select>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <button type="button" data-info-modal="Legal Notices">Legal Notices</button>
+        <button type="button" data-info-modal="Terms of Use">Terms of Use</button>
+        <button type="button" data-info-modal="Terms of Sale">Terms of Sale</button>
+        <button type="button" data-info-modal="Privacy Policy">Privacy Policy</button>
+        <button type="button" data-info-modal="Cookie Policy">Cookie Policy</button>
+      </div>
+    </div>
+    <div class="footer-bottom">Quick Tap © 2026 — Smart NFC Digital Identity</div>
+  </footer>
+
+  <!-- Modal Portal -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal-box" id="modalBox"></div>
+  </div>
+
+  <!-- Toast Portal -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Scripts -->
+  <script src="js/icons.js"></script>
+  <script src="js/qrcode.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
