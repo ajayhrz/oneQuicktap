@@ -2020,6 +2020,31 @@ body.auth-gate-mode .main-area {
   line-height: 1.45;
 }
 
+.btn:disabled {
+  opacity: 0.82;
+  cursor: wait;
+}
+
+.btn-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(9, 9, 11, 0.25);
+  border-top-color: #09090b;
+  display: inline-block;
+  animation: qtSpin 0.65s linear infinite;
+}
+
+.btn-dark .btn-spinner,
+.btn-outline .btn-spinner {
+  border-color: rgba(248, 227, 156, 0.25);
+  border-top-color: var(--gold-light);
+}
+
+@keyframes qtSpin {
+  to { transform: rotate(360deg); }
+}
+
 .nav-logout-btn {
   display: inline-flex;
   align-items: center;

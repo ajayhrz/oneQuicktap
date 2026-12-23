@@ -734,15 +734,15 @@
         e.preventDefault();
         errEl.classList.add('hidden');
         const submitBtn = e.target.querySelector('button[type="submit"]');
-        const prevText = submitBtn.textContent;
+        const prevHtml = submitBtn.innerHTML;
         submitBtn.disabled = true;
-        submitBtn.textContent = Auth.isCloudEnabled() ? 'Checking account...' : 'Signing in...';
+        submitBtn.innerHTML = '<span class="btn-spinner" role="status" aria-label="Loading"></span>';
         const res = await Auth.login({
           identifier: mainArea.querySelector('#loginIdentifier').value,
           password: mainArea.querySelector('#loginPassword').value,
         });
         submitBtn.disabled = false;
-        submitBtn.textContent = prevText;
+        submitBtn.innerHTML = prevHtml;
         if (!res.ok) return showError(res.error);
         currentUser = res.user;
         stateStorageKey = Auth.userStateKey(currentUser.username);
@@ -779,9 +779,9 @@
         e.preventDefault();
         errEl.classList.add('hidden');
         const submitBtn = e.target.querySelector('button[type="submit"]');
-        const prevText = submitBtn.textContent;
+        const prevHtml = submitBtn.innerHTML;
         submitBtn.disabled = true;
-        submitBtn.textContent = Auth.isCloudEnabled() ? 'Saving to Google Sheet...' : 'Creating account...';
+        submitBtn.innerHTML = '<span class="btn-spinner" role="status" aria-label="Loading"></span>';
         const importLegacy = Boolean(mainArea.querySelector('#importLegacyChk')?.checked);
         const res = await Auth.register({
           name: nameInput.value,
@@ -792,7 +792,7 @@
           confirmPassword: mainArea.querySelector('#regConfirm').value,
         });
         submitBtn.disabled = false;
-        submitBtn.textContent = prevText;
+        submitBtn.innerHTML = prevHtml;
         if (!res.ok) return showError(res.error);
 
         currentUser = res.user;
