@@ -477,7 +477,10 @@
       }
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
         <button class="btn btn-gold btn-full" id="dlWifiProfile">${I.get('download')}<span>One-Tap Wi-Fi Profile (iOS / macOS .mobileconfig)</span></button>
-        <button class="btn btn-outline btn-full" id="dlWifiQr">${I.get('qr')}<span>Download Wi-Fi QR Code (PNG)</span></button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button class="btn btn-outline btn-full" id="shareWifiQr">${I.get('share')}<span>Share QR</span></button>
+          <button class="btn btn-dark btn-full" id="dlWifiQr">${I.get('qr')}<span>Save QR</span></button>
+        </div>
         ${!isPublicCardMode ? `<button class="btn btn-dark btn-full" id="copyWifiPayload">${I.get('nfc')}<span>Copy NFC Wi-Fi Payload (Owner Only)</span></button>` : ''}
       </div>
       <div class="note-box">
@@ -510,6 +513,38 @@
         box.querySelector('#copyWifiPayload')?.addEventListener('click', () => copyText(payload, 'NFC Wi-Fi payload copied!'));
         box.querySelector('#dlWifiProfile')?.addEventListener('click', () => {
           triggerWifiProfileDownload(link);
+        });
+        box.querySelector('#shareWifiQr')?.addEventListener('click', () => {
+          const fname = `wifi-${(link.ssid || 'network').replace(/[^a-z0-9_-]/gi, '_')}-qr.png`;
+          if (typeof canvas.toBlob === 'function' && navigator.share && navigator.canShare) {
+            canvas.toBlob(async (blob) => {
+              if (!blob) return toast('Could not prepare QR image.');
+              const file = new File([blob], fname, { type: 'image/png' });
+              if (navigator.canShare({ files: [file] })) {
+                try {
+                  await navigator.share({
+                    title: `Join Wi-Fi: ${link.ssid || 'Wi-Fi'}`,
+                    text: `Scan this QR code to join ${link.ssid || 'our Wi-Fi'}`,
+                    files: [file],
+                  });
+                  return;
+                } catch (err) {
+                  if (err && err.name === 'AbortError') return;
+                }
+              }
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(blob);
+              a.download = fname;
+              a.click();
+              toast('Wi-Fi QR saved for sharing!');
+            }, 'image/png');
+          } else {
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = fname;
+            a.click();
+            toast('Wi-Fi QR saved for sharing!');
+          }
         });
         box.querySelector('#dlWifiQr')?.addEventListener('click', () => {
           const a = document.createElement('a');
