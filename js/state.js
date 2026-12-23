@@ -400,10 +400,10 @@
 
   function buildWifiQrPayload(link) {
     const enc = (link.encryption || 'WPA').toUpperCase();
-    const ssid = escapeWifiField(link.ssid || '');
+    const ssid = escapeWifiField(String(link.ssid || '').trim());
     const pass = enc === 'NOPASS' ? '' : escapeWifiField(link.password || '');
-    const hidden = link.hidden ? 'true' : 'false';
-    return `WIFI:T:${enc};S:${ssid};P:${pass};H:${hidden};;`;
+    const hiddenPart = link.hidden ? 'H:true;' : '';
+    return `WIFI:T:${enc};S:${ssid};P:${pass};${hiddenPart};`;
   }
 
   function xmlEsc(str) {
@@ -427,10 +427,11 @@
   }
 
   function buildWifiMobileConfig(link) {
-    const ssid = String(link.ssid || 'QuickTap Wi-Fi');
+    const ssid = String(link.ssid || 'QuickTap Wi-Fi').trim();
     const pass = String(link.password || '');
     const enc = (link.encryption || 'WPA').toUpperCase();
-    const encType = enc === 'NOPASS' ? 'None' : enc === 'WEP' ? 'WEP' : 'WPA';
+    // Apple recommends "Any" for WPA/WPA2/WPA3 routers (avoids join failures on WPA2/WPA3 APs)
+    const encType = enc === 'NOPASS' ? 'None' : enc === 'WEP' ? 'WEP' : 'Any';
     const passXml = enc === 'NOPASS'
       ? ''
       : `\n        <key>Password</key>\n        <string>${xmlEsc(pass)}</string>`;

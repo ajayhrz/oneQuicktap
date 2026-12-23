@@ -456,13 +456,16 @@
         ${!isPublicCardMode ? `<button class="btn btn-dark btn-full" id="copyWifiPayload">${I.get('nfc')}<span>Copy NFC Wi-Fi Payload (Owner Only)</span></button>` : ''}
       </div>
       <div class="note-box">
-        <strong>Privacy tip:</strong> ${isPasswordHidden ? 'Your Wi-Fi password is hidden from plain view here. ' : ''}Note that standard <code>WIFI:</code> QR codes and <code>.mobileconfig</code> files must embed credentials so phones can join automatically — using a separate guest Wi-Fi network is recommended for public NFC cards.
+        <strong>How to join:</strong><br>
+        • <strong>iPhone / iPad / Mac:</strong> Tap the gold <code>.mobileconfig</code> button → open <strong>Settings → Profile Downloaded → Install</strong>.<br>
+        • <strong>Android:</strong> Scan this QR from another phone, or tap <strong>Download Wi-Fi QR</strong> and open it inside <strong>Wi-Fi Scanner / Google Lens</strong>.<br>
+        • ${isPasswordHidden ? 'Password is hidden here (use a separate guest Wi-Fi for public cards).' : 'Use a separate guest Wi-Fi for public cards.'}
       </div>
       `,
       (box) => {
         const canvas = box.querySelector('#wifiQrCanvas');
         try {
-          QR.renderToCanvas(canvas, payload, { size: 196, margin: 3, dark: '#000000', light: '#ffffff' });
+          QR.renderToCanvas(canvas, payload, { size: 220, margin: 4, dark: '#000000', light: '#ffffff' });
         } catch (err) {
           canvas.parentElement.innerHTML = `<span style="color:#000;font-size:.8rem;padding:12px">${esc(err.message)}</span>`;
         }
@@ -484,7 +487,7 @@
           const xml = S.buildWifiMobileConfig(link);
           const fname = `${(link.ssid || 'wifi').replace(/[^a-z0-9_-]/gi, '_')}.mobileconfig`;
           downloadFile(fname, xml, 'application/x-apple-aspen-config');
-          toast('iOS Wi-Fi profile downloaded!');
+          toast('Profile downloaded! Open Settings → Profile Downloaded → Install.');
         });
         box.querySelector('#dlWifiQr')?.addEventListener('click', () => {
           const a = document.createElement('a');
