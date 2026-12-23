@@ -795,6 +795,76 @@ svg {
   color: #4ade80;
 }
 
+.link-type-pill.review {
+  color: #fde68a;
+}
+
+.link-type-pill.review svg {
+  color: #facc15;
+}
+
+.star-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.star-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  background: var(--bg-input);
+  color: #4b473d;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s, color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.star-btn svg {
+  width: 26px;
+  height: 26px;
+}
+
+.star-btn:hover {
+  transform: scale(1.06);
+  border-color: var(--gold);
+}
+
+.star-btn.lit {
+  color: #facc15;
+  background: rgba(250, 204, 21, 0.14);
+  border-color: #facc15;
+}
+
+.prompt-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.prompt-chip {
+  text-align: left;
+  background: var(--bg-card-elevated);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.prompt-chip:hover,
+.prompt-chip.active {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
 .link-item-actions {
   display: flex;
   align-items: center;

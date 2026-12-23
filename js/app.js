@@ -373,6 +373,9 @@
       case 'upi':
         openUpiPaymentModal(l);
         break;
+      case 'review':
+        openReviewModal(l);
+        break;
       case 'email':
         window.location.href = `mailto:${encodeURIComponent(l.email || '')}${l.subject ? '?subject=' + encodeURIComponent(l.subject) : ''}`;
         break;
@@ -395,6 +398,165 @@
         if (l.url) window.open(S.safeUrl(l.url), '_blank', 'noopener');
         break;
     }
+  }
+
+  /* ------------------------------------------------------------------
+     Google Review & Private Feedback Helper Modal
+     Policy-safe: encourages private feedback on 1-3★ while keeping the
+     Google Review link accessible for all ratings, and offers editable
+     category-based writing prompts on 4-5★ (never auto-posted).
+  ------------------------------------------------------------------ */
+  function openReviewModal(link) {
+    const biz = (link.businessName || state.profile.name || 'this business').trim();
+    const cat = S.REVIEW_CATEGORIES[link.category] || S.REVIEW_CATEGORIES.general;
+    const reviewUrl = S.safeUrl(link.url || '');
+    const waDigits = String(link.feedbackPhone || '').replace(/\D/g, '');
+    const ownerEmail = (() => {
+      const em = state.groups.flatMap((g) => g.links).find((l) => l.type === 'email' && l.email);
+      return em ? em.email : '';
+    })();
+    let selectedStars = 0;
+
+    function renderReviewStep() {
+      const starsHtml = [1, 2, 3, 4, 5]
+        .map(
+          (n) => `<button type="button" class="star-btn ${n <= selectedStars ? 'lit' : ''}" data-star="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">
+            ${I.get('starFilled')}
+          </button>`
+        )
+        .join('');
+
+      let bodyHtml = `<p style="font-size:.84rem;color:var(--text-muted);text-align:center">Tap a star rating above to continue.</p>`;
+
+      if (selectedStars >= 1 && selectedStars <= 3) {
+        bodyHtml = `
+          <div class="sub-box" style="margin-top:4px">
+            <div class="sub-box-label" style="color:var(--gold-light)">Thanks for your honest feedback!</div>
+            <p style="font-size:.82rem;color:var(--text-secondary);margin-top:4px">Tell <strong>${esc(biz)}</strong> what went wrong so we can make it right right away.</p>
+            <div class="field">
+              <label>Your message</label>
+              <textarea class="textarea" id="fbMsgInput" placeholder="How can we improve your experience?"></textarea>
+            </div>
+            <div class="field">
+              <label>Your name / phone (optional)</label>
+              <input class="input" id="fbContactInput" placeholder="Optional — if you'd like a callback">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+              ${
+                waDigits.length >= 10
+                  ? `<button type="button" class="btn btn-gold btn-full" id="fbSendWa">${I.get('whatsapp')}<span>Send Private Feedback on WhatsApp</span></button>`
+                  : ''
+              }
+              ${
+                ownerEmail
+                  ? `<button type="button" class="btn btn-outline btn-full" id="fbSendEmail">${I.get('email')}<span>Send Feedback via Email</span></button>`
+                  : ''
+              }
+              ${
+                waDigits.length < 10 && !ownerEmail
+                  ? `<button type="button" class="btn btn-gold btn-full" id="fbSaveCopy">${I.get('copy')}<span>Copy Feedback Message</span></button>`
+                  : ''
+              }
+            </div>
+          </div>
+          ${
+            link.url
+              ? `<div style="text-align:center;margin-top:12px">
+                  <a href="${esc(reviewUrl)}" target="_blank" rel="noopener" style="font-size:.8rem;color:var(--text-muted);text-decoration:underline">Or post a review directly on Google</a>
+                </div>`
+              : ''
+          }
+        `;
+      } else if (selectedStars >= 4) {
+        const prompts = cat.prompts.map((tpl) => tpl.replace(/\{biz\}/g, biz));
+        bodyHtml = `
+          <div class="sub-box" style="margin-top:4px">
+            <div class="sub-box-label" style="color:var(--gold-light)">Thank you for the ${selectedStars}-star rating!</div>
+            <p style="font-size:.82rem;color:var(--text-secondary);margin-top:4px">Pick a starter idea for <strong>${esc(cat.label)}</strong> and customize it in your own words before posting on Google:</p>
+            <div class="prompt-chips">
+              ${prompts
+                .map(
+                  (txt, i) => `<button type="button" class="prompt-chip" data-prompt-idx="${i}">${esc(txt)}</button>`
+                )
+                .join('')}
+            </div>
+            <div class="field">
+              <label>Your review draft (editable)</label>
+              <textarea class="textarea" id="revDraftInput" placeholder="Write your honest experience in your own words...">${esc(prompts[0])}</textarea>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+              <button type="button" class="btn btn-outline" style="flex:1" id="copyRevDraftBtn">${I.get('copy')}<span>Copy Text</span></button>
+              <button type="button" class="btn btn-gold" style="flex:1.4" id="openGoogleRevBtn">${I.get('external')}<span>Copy &amp; Open Google Review</span></button>
+            </div>
+          </div>
+        `;
+      }
+
+      openModal(
+        `
+        <div class="modal-head">
+          <h3>${I.get('review')}<span>Review ${esc(biz)}</span></h3>
+          <button class="icon-btn" data-close-modal aria-label="Close">${I.get('close')}</button>
+        </div>
+        <p style="font-size:.86rem;color:var(--text-secondary);text-align:center">How was your experience with <strong>${esc(biz)}</strong>?</p>
+        <div class="star-row">${starsHtml}</div>
+        ${bodyHtml}
+        `,
+        (box) => {
+          box.querySelectorAll('[data-star]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              selectedStars = Number(btn.dataset.star);
+              renderReviewStep();
+            });
+          });
+
+          // 1-3★ feedback handlers
+          function getFeedbackText() {
+            const msg = (box.querySelector('#fbMsgInput')?.value || '').trim();
+            const contact = (box.querySelector('#fbContactInput')?.value || '').trim();
+            return `Private feedback (${selectedStars}/5★) for ${biz}:\n${msg || '(No message entered)'}${contact ? `\nContact: ${contact}` : ''}`;
+          }
+          box.querySelector('#fbSendWa')?.addEventListener('click', () => {
+            const waNum = waDigits.length === 10 ? `91${waDigits}` : waDigits;
+            window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(getFeedbackText())}`, '_blank', 'noopener');
+            toast('Opening WhatsApp to send private feedback!');
+          });
+          box.querySelector('#fbSendEmail')?.addEventListener('click', () => {
+            window.location.href = `mailto:${encodeURIComponent(ownerEmail)}?subject=${encodeURIComponent(`Feedback for ${biz} (${selectedStars}★)`)}&body=${encodeURIComponent(getFeedbackText())}`;
+          });
+          box.querySelector('#fbSaveCopy')?.addEventListener('click', () => {
+            copyText(getFeedbackText(), 'Feedback copied!');
+          });
+
+          // 4-5★ review starter handlers
+          const draftEl = box.querySelector('#revDraftInput');
+          if (draftEl) {
+            const prompts = cat.prompts.map((tpl) => tpl.replace(/\{biz\}/g, biz));
+            box.querySelectorAll('[data-prompt-idx]').forEach((chip) => {
+              chip.addEventListener('click', () => {
+                draftEl.value = prompts[Number(chip.dataset.promptIdx)] || '';
+                box.querySelectorAll('[data-prompt-idx]').forEach((c) => c.classList.remove('active'));
+                chip.classList.add('active');
+              });
+            });
+            box.querySelector('#copyRevDraftBtn')?.addEventListener('click', () => {
+              copyText(draftEl.value.trim(), 'Review text copied!');
+            });
+            box.querySelector('#openGoogleRevBtn')?.addEventListener('click', () => {
+              const txt = draftEl.value.trim();
+              if (txt && navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(txt).catch(() => {});
+              }
+              if (!link.url) return toast('No Google Review URL configured yet.');
+              window.open(reviewUrl, '_blank', 'noopener');
+              toast('Draft copied — paste & personalize it on Google!');
+            });
+          }
+        }
+      );
+    }
+
+    renderReviewStep();
   }
 
   /* ------------------------------------------------------------------
@@ -1126,7 +1288,7 @@
       .map((g, gIdx) => {
         const linksHtml = g.links
           .map((l, lIdx) => {
-            const typeClass = l.type === 'upi' ? 'upi' : '';
+            const typeClass = l.type === 'upi' ? 'upi' : l.type === 'review' ? 'review' : '';
             const subtitle = S.formatLinkSubtitle(l);
             return `
               <div class="link-item ${l.enabled === false ? 'disabled-link' : ''}" draggable="true" data-link-id="${esc(l.id)}" data-group-id="${esc(g.id)}">
@@ -1151,6 +1313,7 @@
                       ${I.get('chart')}<span>Clicks: ${Number(l.clicks || 0)}</span>
                     </button>
                     ${l.type === 'upi' ? `<button type="button" class="btn btn-dark btn-sm" data-test-upi="${esc(l.id)}">${I.get('upi')}<span>Test Pay UPI</span></button>` : ''}
+                    ${l.type === 'review' ? `<button type="button" class="btn btn-dark btn-sm" data-test-review="${esc(l.id)}">${I.get('review')}<span>Test Review</span></button>` : ''}
                   </div>
                   <label class="switch" title="Show/hide link on card">
                     <input type="checkbox" data-toggle-link="${esc(l.id)}" ${l.enabled !== false ? 'checked' : ''}>
@@ -1183,6 +1346,7 @@
             <div class="group-add-bar">
               <button type="button" class="btn btn-gold btn-sm" data-add-link="${esc(g.id)}">${I.get('plus')}<span>${esc(S.t(state.language, 'addLink'))}</span></button>
               <button type="button" class="btn btn-outline btn-sm" data-quick-type="upi" data-gid="${esc(g.id)}">${I.get('upi')}<span>+ UPI Pay</span></button>
+              <button type="button" class="btn btn-outline btn-sm" data-quick-type="review" data-gid="${esc(g.id)}">${I.get('review')}<span>+ Google Review</span></button>
             </div>
           </section>
         `;
@@ -1303,6 +1467,12 @@
       btn.addEventListener('click', () => {
         const hit = findLink(btn.dataset.testUpi);
         if (hit) openUpiPaymentModal(hit.link);
+      })
+    );
+    mainArea.querySelectorAll('[data-test-review]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const hit = findLink(btn.dataset.testReview);
+        if (hit) openReviewModal(hit.link);
       })
     );
 
@@ -1437,7 +1607,7 @@
       : {
           id: S.uid('lnk'),
           type: initialType || 'url',
-          title: initialType === 'upi' ? 'Pay upi' : '',
+          title: initialType === 'upi' ? 'Pay upi' : initialType === 'review' ? 'Leave a Google Review' : '',
           url: '',
           email: '',
           subject: '',
@@ -1452,12 +1622,15 @@
           payeeName: state.profile.name,
           amount: '',
           note: 'Quick Tap Payment',
+          businessName: state.profile.name,
+          category: 'general',
+          feedbackPhone: '',
           enabled: true,
           clicks: 0,
           clickLog: [],
         };
 
-    const types = ['url', 'upi', 'phone', 'email', 'sms', 'vcard', 'video'];
+    const types = ['url', 'upi', 'review', 'phone', 'email', 'sms', 'vcard', 'video'];
 
     function renderFields(type) {
       switch (type) {
@@ -1492,6 +1665,20 @@
             <div class="field"><label>Default Amount ₹ (optional — user can change)</label><input class="input" data-f="amount" type="number" min="1" step="0.01" value="${esc(draft.amount)}" placeholder="Leave blank for custom amount"></div>
             <div class="field"><label>Payment Note (optional)</label><input class="input" data-f="note" value="${esc(draft.note)}" placeholder="Quick Tap Payment"></div>
           `;
+        case 'review': {
+          const catOpts = Object.entries(S.REVIEW_CATEGORIES)
+            .map(([k, v]) => `<option value="${k}" ${(draft.category || 'general') === k ? 'selected' : ''}>${esc(v.label)}</option>`)
+            .join('');
+          return `
+            <div class="field"><label>Google Review Page URL</label><input class="input" data-f="url" value="${esc(draft.url)}" placeholder="https://g.page/r/YOUR_CODE/review"></div>
+            <div class="field"><label>Business Name</label><input class="input" data-f="businessName" value="${esc(draft.businessName)}" placeholder="e.g. Royal Spice Cafe"></div>
+            <div class="field"><label>Business Category (for review prompt ideas)</label>
+              <select class="select" data-f="category">${catOpts}</select>
+            </div>
+            <div class="field"><label>Private Feedback WhatsApp Number (optional, for 1–3★ feedback)</label><input class="input" data-f="feedbackPhone" value="${esc(draft.feedbackPhone)}" placeholder="+91 9876543210"></div>
+            <div class="note-box">1–3★ visitors see a private feedback form plus an always-available Google Review link (policy-safe). 4–5★ visitors see editable starter prompts tailored to your business category.</div>
+          `;
+        }
         default:
           return `<div class="field"><label>URL</label><input class="input" data-f="url" value="${esc(draft.url)}" placeholder="https://example.com"></div>`;
       }
@@ -1569,6 +1756,12 @@
             }
             if (draft.type === 'upi' && !draft.upiId.trim()) {
               return toast('Please enter a UPI ID.');
+            }
+            if (draft.type === 'review') {
+              if (!draft.url.trim()) return toast('Please paste your Google Review page URL.');
+              if (!/^https?:\/\//i.test(draft.url.trim())) {
+                draft.url = 'https://' + draft.url.trim();
+              }
             }
             if (existing) {
               Object.assign(existing, draft);

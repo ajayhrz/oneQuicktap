@@ -63,6 +63,8 @@
     vcard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16c.5-1.8 1.9-2.8 3.5-2.8s3 1 3.5 2.8"/><line x1="14.5" y1="9.5" x2="19" y2="9.5"/><line x1="14.5" y1="13" x2="19" y2="13"/></svg>`,
     video: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><polygon points="22 7 17 12 22 17 22 7"/></svg>`,
     upi: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11"/><path d="M6 9h11"/><path d="M14 4c2 0 3 1.8 3 3.5S15.5 11 12 11H6l8 9"/></svg>`,
+    review: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+    starFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
     play: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
 
     // Platform auto-detected icons
@@ -94,6 +96,7 @@
     if (t === 'vcard') return ICONS.vcard;
     if (t === 'video') return ICONS.video;
     if (t === 'upi') return ICONS.upi;
+    if (t === 'review') return ICONS.review;
 
     const hay = `${link.title || ''} ${link.url || ''}`.toLowerCase();
     if (hay.includes('wa.me') || hay.includes('whatsapp')) return ICONS.whatsapp;

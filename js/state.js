@@ -425,6 +425,97 @@
     return { kind: 'link', src: raw };
   }
 
+  const REVIEW_CATEGORIES = {
+    food: {
+      label: 'Food / Restaurant / Cafe',
+      prompts: [
+        'Really enjoyed the food at {biz}! Fresh taste, good portions, and friendly staff.',
+        'Great dining experience at {biz} — quick service, clean seating, and delicious dishes.',
+        'Visited {biz} today and loved the ambience and food quality. Will definitely come back.',
+      ],
+    },
+    clothing: {
+      label: 'Clothing / Fashion Store',
+      prompts: [
+        'Loved the collection at {biz}! Great fabric quality, nice fit, and fair pricing.',
+        'Very helpful staff at {biz}. Found exactly what I was looking for with trendy designs.',
+        'Great shopping experience at {biz} — good variety of styles and comfortable fitting.',
+      ],
+    },
+    salon: {
+      label: 'Salon / Spa / Beauty',
+      prompts: [
+        'Wonderful experience at {biz}! Clean place, skilled staff, and very relaxing service.',
+        'Happy with my visit to {biz}. Friendly team, hygienic setup, and great attention to detail.',
+        'Recommended {biz} for professional grooming and polite customer service.',
+      ],
+    },
+    electronics: {
+      label: 'Electronics / Mobile Shop',
+      prompts: [
+        'Smooth purchase at {biz}! Genuine products, transparent pricing, and helpful staff.',
+        'Great service at {biz} — explained everything clearly and helped me pick the right option.',
+        'Reliable experience at {biz}. Good stock, fast billing, and polite support.',
+      ],
+    },
+    clinic: {
+      label: 'Clinic / Healthcare / Dental',
+      prompts: [
+        'Very caring and professional experience at {biz}. Clean clinic and clear guidance.',
+        'Felt comfortable at {biz} — patient listening, hygienic environment, and timely care.',
+        'Thank you to the team at {biz} for the supportive and well-organized visit.',
+      ],
+    },
+    gym: {
+      label: 'Gym / Fitness Studio',
+      prompts: [
+        'Great workout environment at {biz}! Clean equipment and motivating trainers.',
+        'Enjoying my fitness routine at {biz} — well-maintained space and supportive staff.',
+        'Good vibe and helpful guidance at {biz}. Happy to be a member here.',
+      ],
+    },
+    hotel: {
+      label: 'Hotel / Stay / Resort',
+      prompts: [
+        'Comfortable stay at {biz}! Clean rooms, courteous staff, and smooth check-in.',
+        'Really liked our visit to {biz}. Great hospitality and peaceful atmosphere.',
+        'Pleasant stay at {biz} — neat rooms and responsive service throughout.',
+      ],
+    },
+    education: {
+      label: 'Education / Coaching / Classes',
+      prompts: [
+        'Very helpful learning experience at {biz}. Clear explanations and supportive faculty.',
+        'Great guidance and structured sessions at {biz}. Noticeable improvement in confidence.',
+        'Friendly mentors and practical teaching at {biz}. Glad I joined.',
+      ],
+    },
+    auto: {
+      label: 'Auto / Repair / Service Center',
+      prompts: [
+        'Honest and timely service at {biz}. Clear updates and neat workmanship.',
+        'Happy with the servicing at {biz} — transparent billing and helpful staff.',
+        'Smooth experience at {biz}. Issue was diagnosed properly and fixed on time.',
+      ],
+    },
+    realestate: {
+      label: 'Real Estate / Office / Agency',
+      prompts: [
+        'Professional and transparent service from {biz}. Very responsive throughout the process.',
+        'Great support from the team at {biz} — clear communication and honest advice.',
+        'Smooth experience working with {biz}. Prompt follow-ups and helpful guidance.',
+      ],
+    },
+    general: {
+      label: 'General Business / Service',
+      prompts: [
+        'Great experience with {biz}! Polite team, prompt service, and good quality.',
+        'Very smooth and reliable experience at {biz}. Happy with the overall service.',
+        'Appreciate the helpful staff and professionalism at {biz}. Would gladly visit again.',
+      ],
+    },
+  };
+
   function formatLinkSubtitle(link) {
     switch (link.type) {
       case 'email': return link.email || '';
@@ -433,6 +524,10 @@
       case 'vcard': return [link.phone, link.email, link.org].filter(Boolean).join(' • ') || 'Download contact card (.vcf)';
       case 'video': return link.url || '';
       case 'upi': return `${link.upiId || 'Set UPI ID'}${link.amount ? ' • ₹' + link.amount : ''}`;
+      case 'review': {
+        const cat = REVIEW_CATEGORIES[link.category] || REVIEW_CATEGORIES.general;
+        return `${cat.label}${link.url ? ' • ' + link.url : ''}`;
+      }
       default: return link.url || '';
     }
   }
@@ -446,6 +541,7 @@
       vcard: 'vCard',
       video: 'Video',
       upi: 'UPI Payment',
+      review: 'Google Review',
     };
     return map[type] || 'URL';
   }
@@ -573,6 +669,7 @@
     STORAGE_KEY,
     DEFAULT_DESIGN,
     DESIGN_TEMPLATES,
+    REVIEW_CATEGORIES,
     uid,
     createDefaultState,
     createStateForUser,

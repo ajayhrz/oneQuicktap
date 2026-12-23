@@ -60,6 +60,7 @@
         links: g.links.filter((l) => l.enabled !== false),
       })),
       qrMap,
+      reviewCategories: S.REVIEW_CATEGORIES,
     }).replace(/<\/script>/gi, '<\\/script>');
 
     // Compute card background style
@@ -227,11 +228,48 @@ function openUpi(l){
     document.getElementById('upiPaytm').href = upiUrl(l.upiId,name,v,l.note,'paytm');
   });
 }
+function openReview(l){
+  const biz = (l.businessName || QT_DATA.profile.name || 'this business').trim();
+  const cat = (QT_DATA.reviewCategories && QT_DATA.reviewCategories[l.category]) || { label: 'General Business', prompts: ['Great experience with {biz}!'] };
+  const url = l.url || '';
+  const wa = String(l.feedbackPhone || '').replace(/\\D/g, '');
+  let stars = 0;
+  function draw(){
+    const sHtml = [1,2,3,4,5].map(n => '<button type="button" data-st="'+n+'" style="width:42px;height:42px;border-radius:10px;border:1px solid '+(n<=stars?'#facc15':'rgba(212,175,55,0.3)')+';background:'+(n<=stars?'rgba(250,204,21,0.16)':'#0a0a0d')+';color:'+(n<=stars?'#facc15':'#555')+';font-size:1.3rem;cursor:pointer">★</button>').join('');
+    let body = '<p style="text-align:center">Tap a star rating above to continue.</p>';
+    if (stars >= 1 && stars <= 3) {
+      body = '<p>Tell <strong>'+esc(biz)+'</strong> what we can improve:</p>'
+        + '<div class="qt-field"><textarea id="fbTxt" placeholder="Your feedback..." style="width:100%;min-height:70px;background:transparent;border:none;color:#fff;outline:none"></textarea></div>'
+        + (wa.length>=10?'<button class="qt-action qt-action-gold" id="fbWa" type="button">Send Feedback on WhatsApp</button>':'')
+        + (url?'<p style="text-align:center;margin-top:10px"><a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:#aaa;font-size:.82rem">Or post a review directly on Google</a></p>':'');
+    } else if (stars >= 4) {
+      const prompts = cat.prompts.map(t => t.replace(/\\{biz\\}/g, biz));
+      body = '<p>Pick a starter idea ('+esc(cat.label)+') & edit in your own words:</p>'
+        + prompts.map((p,i) => '<button type="button" data-pr="'+i+'" class="qt-action qt-action-dark" style="text-align:left;font-weight:500;font-size:.82rem;margin-top:6px">'+esc(p)+'</button>').join('')
+        + '<div class="qt-field" style="margin-top:10px"><textarea id="rvTxt" style="width:100%;min-height:76px;background:transparent;border:none;color:#fff;outline:none">'+esc(prompts[0])+'</textarea></div>'
+        + '<button class="qt-action qt-action-gold" id="rvGo" type="button">Copy & Open Google Review</button>';
+    }
+    modalBody.innerHTML = '<button class="qt-close" onclick="closeModal()">×</button>'
+      + '<h3>Review '+esc(biz)+'</h3><div style="display:flex;justify-content:center;gap:6px;margin:10px 0 12px">'+sHtml+'</div>'+body;
+    modalBg.classList.add('open');
+    modalBody.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { stars = Number(b.dataset.st); draw(); });
+    const waBtn = document.getElementById('fbWa');
+    if (waBtn) waBtn.onclick = () => { const n = wa.length===10?'91'+wa:wa; window.open('https://wa.me/'+n+'?text='+encodeURIComponent('Feedback ('+stars+'/5★) for '+biz+': '+(document.getElementById('fbTxt').value||'')),'_blank','noopener'); };
+    const rvEl = document.getElementById('rvTxt');
+    if (rvEl) {
+      const prompts = cat.prompts.map(t => t.replace(/\\{biz\\}/g, biz));
+      modalBody.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { rvEl.value = prompts[Number(b.dataset.pr)] || ''; });
+      document.getElementById('rvGo').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(rvEl.value.trim()).catch(()=>{}); if (url) window.open(url,'_blank','noopener'); };
+    }
+  }
+  draw();
+}
 document.querySelectorAll('.qt-btn').forEach(btn=>{
   btn.addEventListener('click',()=>{
     const l = findLink(btn.dataset.linkId);
     if(!l) return;
     if(l.type==='upi') return openUpi(l);
+    if(l.type==='review') return openReview(l);
     if(l.type==='email') { location.href='mailto:'+encodeURIComponent(l.email||'')+(l.subject?'?subject='+encodeURIComponent(l.subject):''); return; }
     if(l.type==='phone') { location.href='tel:'+String(l.phone||'').replace(/\\s+/g,''); return; }
     if(l.type==='sms') { location.href='sms:'+String(l.phone||'').replace(/\\s+/g,'')+(l.message?'?body='+encodeURIComponent(l.message):''); return; }
