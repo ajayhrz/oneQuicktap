@@ -458,7 +458,7 @@
       }
       <div class="modal-qr-box" style="flex-direction:column;align-items:center;gap:6px">
         <canvas id="wifiQrCanvas" style="display:none"></canvas>
-        <img id="wifiQrImg" alt="Wi-Fi QR Code" style="width:220px;height:220px;display:block;border-radius:4px;-webkit-touch-callout:default">
+        <img id="wifiQrImg" alt="Wi-Fi QR Code — tap to join or save" role="button" tabindex="0" title="Tap to join Wi-Fi (iPhone/Mac) or save QR (Android)" style="width:220px;height:220px;display:block;border-radius:4px;cursor:pointer;-webkit-touch-callout:default">
       </div>
       <div style="text-align:center;font-size:.76rem;color:var(--text-secondary);margin:-4px 0 12px">
         Scan this QR with any phone camera, or use <strong>One-Tap Wi-Fi Profile</strong> below on iPhone/Mac.
@@ -516,7 +516,20 @@
         const imgEl = box.querySelector('#wifiQrImg');
         try {
           QR.renderToCanvas(canvas, payload, { size: 220, margin: 4, dark: '#000000', light: '#ffffff' });
-          if (imgEl) imgEl.src = canvas.toDataURL('image/png');
+          if (imgEl) {
+            imgEl.src = canvas.toDataURL('image/png');
+            imgEl.addEventListener('click', () => {
+              if (isApple && link.ssid) {
+                triggerWifiProfileDownload(link);
+              } else {
+                const a = document.createElement('a');
+                a.href = canvas.toDataURL('image/png');
+                a.download = `wifi-${(link.ssid || 'network').replace(/[^a-z0-9_-]/gi, '_')}-qr.png`;
+                a.click();
+                toast('Wi-Fi QR saved! Open it in Google Lens / Wi-Fi Scanner.');
+              }
+            });
+          }
         } catch (err) {
           canvas.parentElement.innerHTML = `<span style="color:#000;font-size:.8rem;padding:12px">${esc(err.message)}</span>`;
         }
