@@ -371,7 +371,7 @@
   function handleLinkAction(l) {
     switch (l.type) {
       case 'wifi':
-        openWifiConnectModal(l);
+        openWifiConnectModal(l, true);
         break;
       case 'upi':
         openUpiPaymentModal(l);
@@ -403,19 +403,44 @@
   /* ------------------------------------------------------------------
      Wi-Fi One-Tap Connect Modal (QR + Password + iOS .mobileconfig + Web NFC)
   ------------------------------------------------------------------ */
-  function openWifiConnectModal(link) {
+  function isAppleDevice() {
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod|Macintosh/i.test(ua);
+  }
+
+  function triggerWifiProfileDownload(link) {
+    const xml = S.buildWifiMobileConfig(link);
+    const fname = `${(link.ssid || 'wifi').replace(/[^a-z0-9_-]/gi, '_')}.mobileconfig`;
+    downloadFile(fname, xml, 'application/x-apple-aspen-config');
+    toast('Wi-Fi profile ready! Tap Allow → Settings → Profile Downloaded → Install.');
+  }
+
+  function openWifiConnectModal(link, autoTrigger) {
     const payload = S.buildWifiQrPayload(link);
     const isOpenNet = (link.encryption || 'WPA').toLowerCase() === 'nopass';
     const isPasswordHidden = link.hidePassword !== false;
+    const isApple = isAppleDevice();
+    const shouldAutoJoin = Boolean(autoTrigger && isApple && link.ssid);
+    if (shouldAutoJoin) {
+      triggerWifiProfileDownload(link);
+    }
     openModal(
       `
       <div class="modal-head">
         <h3>${I.get('wifi')}<span>Connect to Wi-Fi</span></h3>
         <button class="icon-btn" data-close-modal aria-label="Close">${I.get('close')}</button>
       </div>
-      <p style="font-size:.86rem;color:var(--text-secondary);margin-bottom:10px">
-        Scan the Wi-Fi QR code with any iPhone or Android camera to join automatically, or install the one-tap iOS Wi-Fi profile.
-      </p>
+      ${
+        shouldAutoJoin
+          ? `<div class="note-box" style="margin-top:0;margin-bottom:12px;border-left-color:var(--success);background:var(--success-bg);color:#d1fae5">
+              <strong>Joining ${esc(link.ssid)}...</strong><br>
+              1. Tap <strong>Allow</strong> on the download popup.<br>
+              2. Open <strong>Settings → Profile Downloaded → Install</strong> to join automatically.
+            </div>`
+          : `<p style="font-size:.86rem;color:var(--text-secondary);margin-bottom:10px">
+              Tap <strong>Join Wi-Fi</strong> on iPhone/Mac, or scan the QR code with any phone camera to connect automatically.
+            </p>`
+      }
       <div class="modal-qr-box"><canvas id="wifiQrCanvas"></canvas></div>
       <div class="cred-row">
         <div class="cred-row-meta">
@@ -484,10 +509,7 @@
         box.querySelector('#copyWifiPass')?.addEventListener('click', () => copyText(link.password || '', 'Wi-Fi password copied!'));
         box.querySelector('#copyWifiPayload')?.addEventListener('click', () => copyText(payload, 'NFC Wi-Fi payload copied!'));
         box.querySelector('#dlWifiProfile')?.addEventListener('click', () => {
-          const xml = S.buildWifiMobileConfig(link);
-          const fname = `${(link.ssid || 'wifi').replace(/[^a-z0-9_-]/gi, '_')}.mobileconfig`;
-          downloadFile(fname, xml, 'application/x-apple-aspen-config');
-          toast('Profile downloaded! Open Settings → Profile Downloaded → Install.');
+          triggerWifiProfileDownload(link);
         });
         box.querySelector('#dlWifiQr')?.addEventListener('click', () => {
           const a = document.createElement('a');
