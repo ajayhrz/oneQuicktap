@@ -18,6 +18,7 @@
   let activeView = 'editor'; // 'editor' | 'home' | 'pricing' | 'support'
   let activeTab = 'profile'; // 'profile' | 'links' | 'design' | 'share' | 'preview'
   let isPublicCardMode = false;
+  let isDirectPublicRoute = false;
   let editingField = null; // 'alias' | 'name' | null
   let dragState = null; // { kind: 'group'|'link', groupId, linkId }
   let savedFaviconHref = '';
@@ -878,7 +879,7 @@
     applyI18n();
     document.body.classList.toggle('public-card-mode', isPublicCardMode);
     document.body.classList.toggle('auth-gate-mode', !isPublicCardMode && !currentUser);
-    publicExitFab.classList.toggle('hidden', !isPublicCardMode);
+    publicExitFab.classList.toggle('hidden', !isPublicCardMode || isDirectPublicRoute);
 
     if (isPublicCardMode) {
       applyDocumentBranding();
@@ -2465,13 +2466,77 @@
     btn.addEventListener('click', () => openInfoModal(btn.dataset.infoModal));
   });
 
-  // Support launching straight into Public NFC Card mode via ?u=<username>, ?mode=card, or #card=...
+  // Clean public card routing (OUTSIDE login):
+  //   https://ajayhrz.github.io/oneQuicktap/<username>  (via 404.html SPA redirect -> ?u=<username>)
+  //   or ?u=<username> / ?mode=card / #card=...
   const params = new URLSearchParams(window.location.search);
-  const publicUsername = params.get('u');
+  let publicUsername = params.get('u');
+
+  // Also detect clean path route directly if already at /oneQuicktap/<username>
+  const repoBase = '/oneQuicktap';
+  const curPath = window.location.pathname || '/';
+  const baseIdx = curPath.toLowerCase().indexOf(repoBase.toLowerCase() + '/');
+  if (!publicUsername && baseIdx !== -1) {
+    const seg = curPath.slice(baseIdx + repoBase.length + 1).replace(/\/+$/, '').split('/')[0] || '';
+    const reserved = ['index.html', '404.html', 'css', 'js', 'google-apps-script', 'readme.md'];
+    if (seg && !reserved.includes(seg.toLowerCase())) {
+      publicUsername = decodeURIComponent(seg);
+    }
+  }
+
+  function loadLocalPublicCard(username) {
+    const clean = Auth ? Auth.normalizeUsername(username) : String(username || '').toLowerCase();
+    // 1. Per-user saved card
+    if (Auth) {
+      const userRaw = localStorage.getItem(Auth.userStateKey(clean));
+      if (userRaw) {
+        try {
+          const parsed = JSON.parse(userRaw);
+          if (parsed && parsed.profile) return { ...S.createDefaultState(), ...parsed };
+        } catch {}
+      }
+    }
+    // 2. Legacy local card if alias matches
+    const legacyRaw = localStorage.getItem(S.STORAGE_KEY);
+    if (legacyRaw) {
+      try {
+        const parsed = JSON.parse(legacyRaw);
+        const legAlias = Auth ? Auth.normalizeUsername(parsed?.profile?.alias) : String(parsed?.profile?.alias || '').toLowerCase();
+        if (parsed && parsed.profile && legAlias === clean) {
+          return { ...S.createDefaultState(), ...parsed };
+        }
+      } catch {}
+    }
+    // 3. Built-in default profile if alias matches starter alias (ajay-mishra)
+    const def = S.createDefaultState();
+    const defAlias = Auth ? Auth.normalizeUsername(def.profile.alias) : def.profile.alias;
+    if (clean === defAlias) return def;
+    return null;
+  }
+
+  function renderPublicNotFound(username) {
+    document.title = 'Card Not Found — Quick Tap';
+    mainArea.innerHTML = `<div class="full-preview-stage" style="background:#060607;justify-content:center;text-align:center;gap:14px">
+      <div style="width:52px;height:52px">${I.get('brandMark')}</div>
+      <h2 style="color:#f3d473">Card not found</h2>
+      <p style="color:#b7b1a1;max-width:340px">No Quick Tap card exists for <strong>@${esc(username)}</strong> yet.</p>
+      <a class="btn btn-gold" href="${baseIdx !== -1 ? curPath.slice(0, baseIdx + repoBase.length) + '/' : './'}">Create Your Quick Tap Card</a>
+    </div>`;
+  }
+
   if (publicUsername) {
     isPublicCardMode = true;
+    isDirectPublicRoute = true;
     document.body.classList.add('public-card-mode');
     publicExitFab.classList.add('hidden');
+    subTabsEl.classList.add('hidden');
+
+    // Keep the clean URL oneQuicktap/<username> in the browser address bar on GitHub Pages
+    if (baseIdx !== -1 && params.has('u') && window.history && window.history.replaceState) {
+      const cleanRoute = `${curPath.slice(0, baseIdx + repoBase.length)}/${encodeURIComponent(publicUsername)}`;
+      try { window.history.replaceState(null, '', cleanRoute + (window.location.hash || '')); } catch {}
+    }
+
     mainArea.innerHTML = `<div class="full-preview-stage" style="background:#000;justify-content:center;color:#f3d473;font-weight:700">Loading Quick Tap card...</div>`;
     if (Auth && Auth.isCloudEnabled()) {
       Auth.fetchPublicCard(publicUsername).then((res) => {
@@ -2479,27 +2544,34 @@
           state = { ...S.createDefaultState(), ...res.card };
           render();
         } else {
-          mainArea.innerHTML = `<div class="full-preview-stage" style="background:#060607;justify-content:center;text-align:center;gap:12px">
-            <h2 style="color:#f3d473">Card not found</h2>
-            <p style="color:#b7b1a1;max-width:340px">No Quick Tap card exists for <strong>@${esc(publicUsername)}</strong> yet.</p>
-          </div>`;
+          const fallback = loadLocalPublicCard(publicUsername);
+          if (fallback) {
+            state = fallback;
+            render();
+          } else {
+            renderPublicNotFound(publicUsername);
+          }
         }
       });
     } else {
-      const localCard = localStorage.getItem(Auth.userStateKey(publicUsername));
+      const localCard = loadLocalPublicCard(publicUsername);
       if (localCard) {
-        try { state = { ...S.createDefaultState(), ...JSON.parse(localCard) }; } catch {}
+        state = localCard;
+        render();
+      } else {
+        renderPublicNotFound(publicUsername);
       }
-      render();
     }
   } else if (params.get('mode') === 'card') {
     isPublicCardMode = true;
+    isDirectPublicRoute = true;
     render();
   } else if (window.location.hash.startsWith('#card=')) {
     const snap = S.decodeCardSnapshot(window.location.hash.slice(6));
     if (snap && snap.profile) {
       state = { ...state, ...snap };
       isPublicCardMode = true;
+      isDirectPublicRoute = true;
     }
     render();
   } else {
