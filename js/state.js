@@ -581,7 +581,10 @@
 
   function getShareUrl(state) {
     const alias = (state.profile.alias || 'quicktap').replace(/^@/, '').replace(/[^a-zA-Z0-9_-]/g, '-');
-    const base = String(state.shareBaseUrl || 'https://quicktap.link').replace(/\/+$/, '');
+    const base = String(state.shareBaseUrl || 'https://ajayhrz.github.io/oneQuicktap').replace(/\/+$/, '');
+    if (base.includes('github.io')) {
+      return `${base}/?u=${encodeURIComponent(alias)}`;
+    }
     return `${base}/${alias}`;
   }
 

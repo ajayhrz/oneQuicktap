@@ -116,17 +116,48 @@
     localStorage.setItem(USERS_KEY, JSON.stringify(users));
   }
 
-  function getSession() {
+  function getSheetUrl() {
+    const fromCfg = (global.QuickTapConfig && global.QuickTapConfig.SHEET_API_URL) || '';
+    const fromLocal = (() => {
+      try { return localStorage.getItem('quicktap_sheet_api_url') || ''; } catch { return ''; }
+    })();
+    return String(fromLocal || fromCfg || '').trim();
+  }
+
+  function isCloudEnabled() {
+    const url = getSheetUrl();
+    return /^https:\/\/script\.google\.com\/macros\/s\//i.test(url);
+  }
+
+  async function postToSheet(payload) {
+    const url = getSheetUrl();
+    if (!url) return { ok: false, error: 'Google Sheet URL is not configured.' };
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight on Apps Script
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error('Network error (' + res.status + ')');
+    return await res.json();
+  }
+
+  function readSessionRaw() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      const sess = JSON.parse(raw);
-      if (!sess || !sess.username) return null;
-      const user = readUsers().find((u) => u.username === sess.username);
-      return user ? sanitizeUser(user) : null;
+      return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
+  }
+
+  function getSession() {
+    const sess = readSessionRaw();
+    if (!sess || !sess.username) return null;
+    if (isCloudEnabled() && sess.user && sess.sessionToken) {
+      return sanitizeUser(sess.user);
+    }
+    const user = readUsers().find((u) => u.username === sess.username);
+    return user ? sanitizeUser(user) : null;
   }
 
   function sanitizeUser(u) {
@@ -139,8 +170,74 @@
     };
   }
 
-  function setSession(username) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ username, loggedInAt: Date.now() }));
+  function setSession(userObj, sessionToken) {
+    const u = typeof userObj === 'string' ? { username: userObj } : sanitizeUser(userObj);
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        username: u.username,
+        user: u,
+        sessionToken: sessionToken || '',
+        loggedInAt: Date.now(),
+      })
+    );
+  }
+
+  function getSessionToken() {
+    const sess = readSessionRaw();
+    return (sess && sess.sessionToken) || '';
+  }
+
+  function slimCardForSheet(cardState) {
+    const copy = JSON.parse(JSON.stringify(cardState || {}));
+    // Google Sheets has a 50,000-character per-cell limit; keep large base64 images trimmed only if needed
+    let str = JSON.stringify(copy);
+    if (str.length > 46000 && copy.design && String(copy.design.bgImage || '').startsWith('data:')) {
+      copy.design.bgImage = '';
+      str = JSON.stringify(copy);
+    }
+    if (str.length > 46000 && copy.brand && String(copy.brand.customLogoImage || '').startsWith('data:')) {
+      copy.brand.customLogoImage = '';
+      str = JSON.stringify(copy);
+    }
+    if (str.length > 46000 && copy.brand && String(copy.brand.customIconImage || '').startsWith('data:')) {
+      copy.brand.customIconImage = '';
+      str = JSON.stringify(copy);
+    }
+    if (str.length > 46000 && copy.profile && String(copy.profile.avatar || '').startsWith('data:')) {
+      copy.profile.avatar = '';
+    }
+    return copy;
+  }
+
+  async function saveCardToCloud(username, cardState) {
+    if (!isCloudEnabled()) return { ok: false, skipped: true };
+    const sessionToken = getSessionToken();
+    if (!sessionToken || !username) return { ok: false, error: 'Not signed in.' };
+    try {
+      return await postToSheet({
+        action: 'saveCard',
+        username: normalizeUsername(username),
+        sessionToken,
+        card: slimCardForSheet(cardState),
+      });
+    } catch (err) {
+      return { ok: false, error: String(err.message || err) };
+    }
+  }
+
+  async function fetchPublicCard(username) {
+    if (!isCloudEnabled()) return { ok: false, error: 'Cloud database not connected yet.' };
+    const clean = normalizeUsername(username);
+    if (!clean) return { ok: false, error: 'Invalid card username.' };
+    try {
+      const url = `${getSheetUrl()}?action=getCard&u=${encodeURIComponent(clean)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Network error (' + res.status + ')');
+      return await res.json();
+    } catch (err) {
+      return { ok: false, error: String(err.message || err) };
+    }
   }
 
   function normalizeUsername(raw) {
@@ -170,6 +267,24 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Please enter a valid email address.' };
     if (pwd.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' };
     if (pwd !== confirm) return { ok: false, error: 'Passwords do not match.' };
+
+    if (isCloudEnabled()) {
+      try {
+        const res = await postToSheet({
+          action: 'register',
+          name: cleanName,
+          username: cleanUser,
+          mobile: cleanMobile,
+          email: cleanEmail,
+          password: pwd,
+        });
+        if (!res || !res.ok) return { ok: false, error: (res && res.error) || 'Registration failed.' };
+        setSession(res.user, res.sessionToken);
+        return { ok: true, user: sanitizeUser(res.user), cloud: true };
+      } catch (err) {
+        return { ok: false, error: 'Could not reach Google Sheet database: ' + (err.message || err) };
+      }
+    }
 
     const users = readUsers();
     if (users.some((u) => u.username === cleanUser)) {
@@ -205,6 +320,21 @@
     if (!idRaw) return { ok: false, error: 'Please enter your username, email, or mobile number.' };
     if (!pwd) return { ok: false, error: 'Please enter your password.' };
 
+    if (isCloudEnabled()) {
+      try {
+        const res = await postToSheet({
+          action: 'login',
+          identifier: idRaw,
+          password: pwd,
+        });
+        if (!res || !res.ok) return { ok: false, error: (res && res.error) || 'Login failed.' };
+        setSession(res.user, res.sessionToken);
+        return { ok: true, user: sanitizeUser(res.user), card: res.card || null, cloud: true };
+      } catch (err) {
+        return { ok: false, error: 'Could not reach Google Sheet database: ' + (err.message || err) };
+      }
+    }
+
     const users = readUsers();
     const user = users.find(
       (u) =>
@@ -225,6 +355,10 @@
   }
 
   function logout() {
+    const tok = getSessionToken();
+    if (isCloudEnabled() && tok) {
+      postToSheet({ action: 'logout', sessionToken: tok }).catch(() => {});
+    }
     localStorage.removeItem(SESSION_KEY);
   }
 
@@ -239,10 +373,14 @@
   global.QuickTapAuth = {
     USERS_KEY,
     SESSION_KEY,
+    getSheetUrl,
+    isCloudEnabled,
     getSession,
     register,
     login,
     logout,
+    saveCardToCloud,
+    fetchPublicCard,
     normalizeUsername,
     userStateKey,
     hasAnyUsers,

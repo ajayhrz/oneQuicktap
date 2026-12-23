@@ -41,10 +41,25 @@
       .replace(/'/g, '&#39;');
   }
 
+  let cloudSyncTimer = null;
+
+  function scheduleCloudSync() {
+    if (!Auth || !Auth.isCloudEnabled() || !currentUser || isPublicCardMode) return;
+    if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(() => {
+      Auth.saveCardToCloud(currentUser.username, state).then((res) => {
+        if (res && !res.ok && !res.skipped) {
+          console.warn('Quick Tap cloud sync:', res.error);
+        }
+      });
+    }, 900);
+  }
+
   function persist(silent) {
     const ok = S.saveState(state, stateStorageKey);
     applyDocumentBranding();
     updateNavAvatar();
+    scheduleCloudSync();
     if (!ok && !silent) {
       toast('Storage full — try using a smaller uploaded image.');
     }
@@ -692,7 +707,11 @@
         }
 
         <div class="auth-note">
-          Passwords are stored as salted SHA-256 hashes inside this browser (local mode). Connect Firebase or Supabase anytime for cloud sync across devices.
+          ${
+            Auth && Auth.isCloudEnabled()
+              ? '✓ Connected to Google Sheets database — login works on any phone or computer.'
+              : 'Local mode active. Paste your Google Apps Script URL in <code>js/config.js</code> to sync accounts &amp; NFC cards across all devices.'
+          }
         </div>
       </section>
     `;
@@ -713,14 +732,25 @@
       mainArea.querySelector('#loginForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         errEl.classList.add('hidden');
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        const prevText = submitBtn.textContent;
+        submitBtn.disabled = true;
+        submitBtn.textContent = Auth.isCloudEnabled() ? 'Checking account...' : 'Signing in...';
         const res = await Auth.login({
           identifier: mainArea.querySelector('#loginIdentifier').value,
           password: mainArea.querySelector('#loginPassword').value,
         });
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevText;
         if (!res.ok) return showError(res.error);
         currentUser = res.user;
         stateStorageKey = Auth.userStateKey(currentUser.username);
-        state = S.loadState(stateStorageKey, currentUser);
+        if (res.card && res.card.profile && Array.isArray(res.card.groups)) {
+          state = { ...S.createStateForUser(currentUser), ...res.card };
+          S.saveState(state, stateStorageKey);
+        } else {
+          state = S.loadState(stateStorageKey, currentUser);
+        }
         activeView = 'editor';
         activeTab = 'profile';
         toast(`Welcome back, ${currentUser.name}!`);
@@ -747,6 +777,10 @@
       mainArea.querySelector('#registerForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         errEl.classList.add('hidden');
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        const prevText = submitBtn.textContent;
+        submitBtn.disabled = true;
+        submitBtn.textContent = Auth.isCloudEnabled() ? 'Saving to Google Sheet...' : 'Creating account...';
         const importLegacy = Boolean(mainArea.querySelector('#importLegacyChk')?.checked);
         const res = await Auth.register({
           name: nameInput.value,
@@ -756,6 +790,8 @@
           password: mainArea.querySelector('#regPassword').value,
           confirmPassword: mainArea.querySelector('#regConfirm').value,
         });
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevText;
         if (!res.ok) return showError(res.error);
 
         currentUser = res.user;
@@ -768,6 +804,9 @@
           state = S.createStateForUser(currentUser);
         }
         persist(true);
+        if (Auth.isCloudEnabled()) {
+          await Auth.saveCardToCloud(currentUser.username, state);
+        }
         activeView = 'editor';
         activeTab = 'profile';
         toast(`Account created! Welcome, ${currentUser.name}.`);
@@ -2426,17 +2465,44 @@
     btn.addEventListener('click', () => openInfoModal(btn.dataset.infoModal));
   });
 
-  // Support launching straight into Public NFC Card mode via ?mode=card or #card=...
+  // Support launching straight into Public NFC Card mode via ?u=<username>, ?mode=card, or #card=...
   const params = new URLSearchParams(window.location.search);
-  if (params.get('mode') === 'card') {
+  const publicUsername = params.get('u');
+  if (publicUsername) {
     isPublicCardMode = true;
+    document.body.classList.add('public-card-mode');
+    publicExitFab.classList.add('hidden');
+    mainArea.innerHTML = `<div class="full-preview-stage" style="background:#000;justify-content:center;color:#f3d473;font-weight:700">Loading Quick Tap card...</div>`;
+    if (Auth && Auth.isCloudEnabled()) {
+      Auth.fetchPublicCard(publicUsername).then((res) => {
+        if (res && res.ok && res.card && res.card.profile) {
+          state = { ...S.createDefaultState(), ...res.card };
+          render();
+        } else {
+          mainArea.innerHTML = `<div class="full-preview-stage" style="background:#060607;justify-content:center;text-align:center;gap:12px">
+            <h2 style="color:#f3d473">Card not found</h2>
+            <p style="color:#b7b1a1;max-width:340px">No Quick Tap card exists for <strong>@${esc(publicUsername)}</strong> yet.</p>
+          </div>`;
+        }
+      });
+    } else {
+      const localCard = localStorage.getItem(Auth.userStateKey(publicUsername));
+      if (localCard) {
+        try { state = { ...S.createDefaultState(), ...JSON.parse(localCard) }; } catch {}
+      }
+      render();
+    }
+  } else if (params.get('mode') === 'card') {
+    isPublicCardMode = true;
+    render();
   } else if (window.location.hash.startsWith('#card=')) {
     const snap = S.decodeCardSnapshot(window.location.hash.slice(6));
     if (snap && snap.profile) {
       state = { ...state, ...snap };
       isPublicCardMode = true;
     }
+    render();
+  } else {
+    render();
   }
-
-  render();
 })();

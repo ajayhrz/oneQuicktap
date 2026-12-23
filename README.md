@@ -13,4 +13,15 @@ Luxury **Black & Metallic Gold** digital NFC smart card studio built with pure H
 - **Design Studio**: 5 preset templates, Solid / Gradient / Image backgrounds, avatar shapes, 8 group border styles, 12 button styles, live color pickers, and sticky mobile preview.
 - **Share & NFC Tools**: Offline pure-JS QR code generator (`Classic Black` & `Luxury Gold`), Web NFC tag writer (Android Chrome over HTTPS), JSON backup/import, and standalone single-file HTML card export.
 
-> **Note:** Auth and profile storage currently run in local browser mode (`localStorage` with salted SHA-256 password hashes). For multi-device cloud sync, connect Firebase Auth + Cloud Firestore or Supabase.
+## Free Google Sheets Database Setup (2 Minutes)
+1. Create a new Google Sheet (e.g. **QuickTap Database**).
+2. Open **Extensions → Apps Script**.
+3. Replace the default code in `Code.gs` with the contents of [`google-apps-script/Code.gs`](google-apps-script/Code.gs).
+4. Click **Deploy → New deployment → Web app**:
+   - **Execute as:** Me
+   - **Who has access:** Anyone
+5. Copy the Web App URL (ends in `/exec`) and paste it into `js/config.js`:
+   ```js
+   SHEET_API_URL: 'https://script.google.com/macros/s/YOUR_ID/exec',
+   ```
+6. Commit & push — **Register**, **Login** (on any phone/laptop), **Cloud Card Sync**, and direct **Public NFC Card Links** (`https://ajayhrz.github.io/oneQuicktap/?u=<username>`) go live immediately!
