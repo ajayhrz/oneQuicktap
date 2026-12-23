@@ -33,14 +33,12 @@
     const d = state.design;
     const title = b.customTitleEnabled && b.customTitle ? b.customTitle : `${p.name} - Quick Tap`;
 
-    // Pre-generate QR images for Wi-Fi and UPI links
+    // Pre-generate QR images for UPI links
     const qrMap = {};
     state.groups.forEach((g) => {
       g.links.forEach((l) => {
         if (l.enabled === false) return;
-        if (l.type === 'wifi') {
-          qrMap[l.id] = renderQrDataUrl(S.buildWifiQrPayload(l));
-        } else if (l.type === 'upi') {
+        if (l.type === 'upi') {
           qrMap[l.id] = renderQrDataUrl(S.buildUpiUrl({
             upiId: l.upiId,
             payeeName: l.payeeName || p.name,
@@ -205,27 +203,6 @@ function upiUrl(id, name, amt, note, scheme){
   const qs = q.toString().replace(/\\+/g,'%20');
   return scheme==='gpay'?'tez://upi/pay?'+qs:scheme==='phonepe'?'phonepe://pay?'+qs:scheme==='paytm'?'paytmmp://pay?'+qs:'upi://pay?'+qs;
 }
-function openWifi(l){
-  const qr = QT_DATA.qrMap[l.id] || '';
-  modalBody.innerHTML = '<button class="qt-close" onclick="closeModal()">×</button>'
-    + '<h3>Connect to Wi-Fi</h3><p>Scan QR with phone camera or download the iOS profile to join instantly.</p>'
-    + (qr ? '<div class="qt-qr-box"><img src="'+qr+'" alt="Wi-Fi QR"></div>' : '')
-    + '<div class="qt-field"><span><strong>Network:</strong> '+esc(l.ssid)+'</span></div>'
-    + (l.encryption!=='nopass'?(l.hidePassword!==false?'<div class="qt-field"><span><strong>Password:</strong> Protected (Hidden)</span></div>':'<div class="qt-field"><span><strong>Password:</strong> '+esc(l.password)+'</span><button class="qt-action-dark" id="copyWifiPwBtn" style="padding:5px 10px;border-radius:7px;cursor:pointer">Copy</button></div>'):'')
-    + '<button class="qt-action qt-action-gold" id="dlWifiCfg">Download iOS Auto-Join (.mobileconfig)</button>';
-  modalBg.classList.add('open');
-  const cpw = document.getElementById('copyWifiPwBtn');
-  if (cpw) cpw.addEventListener('click', () => navigator.clipboard.writeText(l.password||''));
-  document.getElementById('dlWifiCfg').onclick = () => {
-    const x = s => String(s||'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&apos;','"':'&quot;'}[c]));
-    const enc = (l.encryption||'WPA').toUpperCase()==='NOPASS'?'None':(l.encryption||'WPA').toUpperCase()==='WEP'?'WEP':'Any';
-    const xml = '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>PayloadContent</key><array><dict><key>AutoJoin</key><true/><key>EncryptionType</key><string>'+enc+'</string><key>HIDDEN_NETWORK</key><'+(l.hidden?'true':'false')+'/><key>IsHotspot</key><false/>'+(enc==='None'?'':'<key>Password</key><string>'+x(l.password)+'</string>')+'<key>PayloadDisplayName</key><string>'+x(l.ssid)+'</string><key>PayloadIdentifier</key><string>com.quicktap.wifi.'+Date.now()+'</string><key>PayloadType</key><string>com.apple.wifi.managed</string><key>PayloadUUID</key><string>'+Date.now()+'-WIFI</string><key>PayloadVersion</key><integer>1</integer><key>ProxyType</key><string>None</string><key>SSID_STR</key><string>'+x(l.ssid)+'</string></dict></array><key>PayloadDisplayName</key><string>Quick Tap '+x(l.ssid)+'</string><key>PayloadIdentifier</key><string>com.quicktap.profile.'+Date.now()+'</string><key>PayloadType</key><string>Configuration</string><key>PayloadUUID</key><string>'+Date.now()+'-PROF</string><key>PayloadVersion</key><integer>1</integer></dict></plist>';
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([xml], {type:'application/x-apple-aspen-config'}));
-    a.download = (l.ssid||'wifi').replace(/[^a-z0-9_-]/gi,'_')+'.mobileconfig';
-    a.click();
-  };
-}
 function openUpi(l){
   const qr = QT_DATA.qrMap[l.id] || '';
   const name = l.payeeName || QT_DATA.profile.name;
@@ -254,7 +231,6 @@ document.querySelectorAll('.qt-btn').forEach(btn=>{
   btn.addEventListener('click',()=>{
     const l = findLink(btn.dataset.linkId);
     if(!l) return;
-    if(l.type==='wifi') return openWifi(l);
     if(l.type==='upi') return openUpi(l);
     if(l.type==='email') { location.href='mailto:'+encodeURIComponent(l.email||'')+(l.subject?'?subject='+encodeURIComponent(l.subject):''); return; }
     if(l.type==='phone') { location.href='tel:'+String(l.phone||'').replace(/\\s+/g,''); return; }

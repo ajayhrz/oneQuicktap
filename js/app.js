@@ -370,9 +370,6 @@
 
   function handleLinkAction(l) {
     switch (l.type) {
-      case 'wifi':
-        openWifiConnectModal(l, true);
-        break;
       case 'upi':
         openUpiPaymentModal(l);
         break;
@@ -398,199 +395,6 @@
         if (l.url) window.open(S.safeUrl(l.url), '_blank', 'noopener');
         break;
     }
-  }
-
-  /* ------------------------------------------------------------------
-     Wi-Fi One-Tap Connect Modal (QR + Password + iOS .mobileconfig + Web NFC)
-  ------------------------------------------------------------------ */
-  function isIOSDevice() {
-    const ua = navigator.userAgent || '';
-    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  }
-
-  function isAppleDevice() {
-    return isIOSDevice() || /Macintosh/i.test(navigator.userAgent || '');
-  }
-
-  function triggerWifiProfileDownload(link) {
-    const xml = S.buildWifiMobileConfig(link);
-    const fname = `${(link.ssid || 'wifi').replace(/[^a-z0-9_-]/gi, '_')}.mobileconfig`;
-    const blob = new Blob([xml], { type: 'application/x-apple-aspen-config' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    // On iPhone/iPad Safari, omitting `download` lets iOS show the native Configuration Profile "Allow" popup
-    if (!isIOSDevice()) {
-      a.download = fname;
-    }
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    toast('Wi-Fi profile ready! Tap Allow → Settings → Profile Downloaded → Install.');
-  }
-
-  function openWifiConnectModal(link, autoTrigger) {
-    const payload = S.buildWifiQrPayload(link);
-    const isOpenNet = (link.encryption || 'WPA').toLowerCase() === 'nopass';
-    const isPasswordHidden = link.hidePassword !== false;
-    const isApple = isAppleDevice();
-    const shouldAutoJoin = Boolean(autoTrigger && isApple && link.ssid);
-    if (shouldAutoJoin) {
-      triggerWifiProfileDownload(link);
-    }
-    openModal(
-      `
-      <div class="modal-head">
-        <h3>${I.get('wifi')}<span>Connect to Wi-Fi</span></h3>
-        <button class="icon-btn" data-close-modal aria-label="Close">${I.get('close')}</button>
-      </div>
-      ${
-        shouldAutoJoin
-          ? `<div class="note-box" style="margin-top:0;margin-bottom:12px;border-left-color:var(--success);background:var(--success-bg);color:#d1fae5">
-              <strong>Joining ${esc(link.ssid)}...</strong><br>
-              1. Tap <strong>Allow</strong> on the download popup.<br>
-              2. Open <strong>Settings → Profile Downloaded → Install</strong> to join automatically.
-            </div>`
-          : `<p style="font-size:.86rem;color:var(--text-secondary);margin-bottom:10px">
-              Tap <strong>Join Wi-Fi</strong> on iPhone/Mac, or scan the QR code with any phone camera to connect automatically.
-            </p>`
-      }
-      <div class="modal-qr-box" style="flex-direction:column;align-items:center;gap:6px">
-        <canvas id="wifiQrCanvas" style="display:none"></canvas>
-        <img id="wifiQrImg" alt="Wi-Fi QR Code — tap to join or save" role="button" tabindex="0" title="Tap to join Wi-Fi (iPhone/Mac) or save QR (Android)" style="width:220px;height:220px;display:block;border-radius:4px;cursor:pointer;-webkit-touch-callout:default">
-      </div>
-      <div style="text-align:center;font-size:.76rem;color:var(--text-secondary);margin:-4px 0 12px">
-        Scan this QR with any phone camera, or use <strong>One-Tap Wi-Fi Profile</strong> below on iPhone/Mac.
-      </div>
-      <div class="cred-row">
-        <div class="cred-row-meta">
-          <div class="cred-row-label">Network Name (SSID)</div>
-          <div class="cred-row-val">${esc(link.ssid || '—')}</div>
-        </div>
-        <button class="btn btn-dark btn-sm" id="copyWifiSsid">${I.get('copy')}<span>Copy</span></button>
-      </div>
-      ${
-        isOpenNet
-          ? `<div class="cred-row"><div class="cred-row-meta"><div class="cred-row-label">Security</div><div class="cred-row-val">Open Network (No Password)</div></div></div>`
-          : isPasswordHidden
-          ? `
-        <div class="cred-row">
-          <div class="cred-row-meta">
-            <div class="cred-row-label">Password (${esc((link.encryption || 'WPA').toUpperCase())})</div>
-            <div class="cred-row-val" style="color:var(--text-secondary)">Protected (Hidden)</div>
-          </div>
-          <span class="feature-pill">Private</span>
-        </div>
-      `
-          : `
-        <div class="cred-row">
-          <div class="cred-row-meta">
-            <div class="cred-row-label">Password (${esc((link.encryption || 'WPA').toUpperCase())})</div>
-            <div class="cred-row-val" id="wifiPassText">${'•'.repeat(Math.min(12, Math.max(6, (link.password || '').length)))}</div>
-          </div>
-          <div style="display:flex;gap:6px">
-            <button class="icon-btn" id="toggleWifiPass" title="Show/Hide">${I.get('eye')}</button>
-            <button class="btn btn-dark btn-sm" id="copyWifiPass">${I.get('copy')}<span>Copy</span></button>
-          </div>
-        </div>
-      `
-      }
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
-        <button class="btn btn-gold btn-full" id="dlWifiProfile">${I.get('download')}<span>One-Tap Wi-Fi Profile (iOS / macOS .mobileconfig)</span></button>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <button class="btn btn-outline btn-full" id="shareWifiQr">${I.get('share')}<span>Share QR</span></button>
-          <button class="btn btn-dark btn-full" id="dlWifiQr">${I.get('qr')}<span>Save QR</span></button>
-        </div>
-        ${!isPublicCardMode ? `<button class="btn btn-dark btn-full" id="copyWifiPayload">${I.get('nfc')}<span>Copy NFC Wi-Fi Payload (Owner Only)</span></button>` : ''}
-      </div>
-      <div class="note-box">
-        <strong>How to join:</strong><br>
-        • <strong>iPhone (same phone):</strong> Tap the gold <code>.mobileconfig</code> button → <strong>Allow</strong> → <strong>Settings → Profile Downloaded → Install</strong> (or <strong>Save QR</strong> → open in <strong>Photos</strong> → tap QR → Join).<br>
-        • <strong>Android:</strong> Scan this QR from another phone, or tap <strong>Save QR</strong> and open it in <strong>Wi-Fi Scanner / Google Lens</strong>.<br>
-        • ${isPasswordHidden ? 'Password is hidden here (use a separate guest Wi-Fi for public cards).' : 'Use a separate guest Wi-Fi for public cards.'}
-      </div>
-      `,
-      (box) => {
-        const canvas = box.querySelector('#wifiQrCanvas');
-        const imgEl = box.querySelector('#wifiQrImg');
-        try {
-          QR.renderToCanvas(canvas, payload, { size: 220, margin: 4, dark: '#000000', light: '#ffffff' });
-          if (imgEl) {
-            imgEl.src = canvas.toDataURL('image/png');
-            imgEl.addEventListener('click', () => {
-              if (isApple && link.ssid) {
-                triggerWifiProfileDownload(link);
-              } else {
-                const a = document.createElement('a');
-                a.href = canvas.toDataURL('image/png');
-                a.download = `wifi-${(link.ssid || 'network').replace(/[^a-z0-9_-]/gi, '_')}-qr.png`;
-                a.click();
-                toast('Wi-Fi QR saved! Open it in Google Lens / Wi-Fi Scanner.');
-              }
-            });
-          }
-        } catch (err) {
-          canvas.parentElement.innerHTML = `<span style="color:#000;font-size:.8rem;padding:12px">${esc(err.message)}</span>`;
-        }
-
-        let revealed = false;
-        const passEl = box.querySelector('#wifiPassText');
-        const eyeBtn = box.querySelector('#toggleWifiPass');
-        if (eyeBtn && passEl) {
-          eyeBtn.addEventListener('click', () => {
-            revealed = !revealed;
-            passEl.textContent = revealed ? link.password || '' : '•'.repeat(Math.min(12, Math.max(6, (link.password || '').length)));
-            eyeBtn.innerHTML = I.get(revealed ? 'eyeOff' : 'eye');
-          });
-        }
-        box.querySelector('#copyWifiSsid')?.addEventListener('click', () => copyText(link.ssid || '', 'Wi-Fi name copied!'));
-        box.querySelector('#copyWifiPass')?.addEventListener('click', () => copyText(link.password || '', 'Wi-Fi password copied!'));
-        box.querySelector('#copyWifiPayload')?.addEventListener('click', () => copyText(payload, 'NFC Wi-Fi payload copied!'));
-        box.querySelector('#dlWifiProfile')?.addEventListener('click', () => {
-          triggerWifiProfileDownload(link);
-        });
-        box.querySelector('#shareWifiQr')?.addEventListener('click', () => {
-          const fname = `wifi-${(link.ssid || 'network').replace(/[^a-z0-9_-]/gi, '_')}-qr.png`;
-          if (typeof canvas.toBlob === 'function' && navigator.share && navigator.canShare) {
-            canvas.toBlob(async (blob) => {
-              if (!blob) return toast('Could not prepare QR image.');
-              const file = new File([blob], fname, { type: 'image/png' });
-              if (navigator.canShare({ files: [file] })) {
-                try {
-                  await navigator.share({
-                    title: `Join Wi-Fi: ${link.ssid || 'Wi-Fi'}`,
-                    text: `Scan this QR code to join ${link.ssid || 'our Wi-Fi'}`,
-                    files: [file],
-                  });
-                  return;
-                } catch (err) {
-                  if (err && err.name === 'AbortError') return;
-                }
-              }
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob);
-              a.download = fname;
-              a.click();
-              toast('Wi-Fi QR saved for sharing!');
-            }, 'image/png');
-          } else {
-            const a = document.createElement('a');
-            a.href = canvas.toDataURL('image/png');
-            a.download = fname;
-            a.click();
-            toast('Wi-Fi QR saved for sharing!');
-          }
-        });
-        box.querySelector('#dlWifiQr')?.addEventListener('click', () => {
-          const a = document.createElement('a');
-          a.href = canvas.toDataURL('image/png');
-          a.download = `wifi-${(link.ssid || 'network').replace(/[^a-z0-9_-]/gi, '_')}-qr.png`;
-          a.click();
-          toast('Wi-Fi QR downloaded!');
-        });
-      }
-    );
   }
 
   /* ------------------------------------------------------------------
@@ -843,7 +647,7 @@
         currentUser = res.user;
         stateStorageKey = Auth.userStateKey(currentUser.username);
         if (res.card && res.card.profile && Array.isArray(res.card.groups)) {
-          state = { ...S.createStateForUser(currentUser), ...res.card };
+          state = { ...S.createStateForUser(currentUser), ...res.card, groups: S.cleanGroups(res.card.groups) };
           S.saveState(state, stateStorageKey);
         } else {
           state = S.loadState(stateStorageKey, currentUser);
@@ -1322,7 +1126,7 @@
       .map((g, gIdx) => {
         const linksHtml = g.links
           .map((l, lIdx) => {
-            const typeClass = l.type === 'wifi' ? 'wifi' : l.type === 'upi' ? 'upi' : '';
+            const typeClass = l.type === 'upi' ? 'upi' : '';
             const subtitle = S.formatLinkSubtitle(l);
             return `
               <div class="link-item ${l.enabled === false ? 'disabled-link' : ''}" draggable="true" data-link-id="${esc(l.id)}" data-group-id="${esc(g.id)}">
@@ -1346,7 +1150,6 @@
                     <button type="button" class="clicks-btn" data-clicks-link="${esc(l.id)}">
                       ${I.get('chart')}<span>Clicks: ${Number(l.clicks || 0)}</span>
                     </button>
-                    ${l.type === 'wifi' ? `<button type="button" class="btn btn-dark btn-sm" data-test-wifi="${esc(l.id)}">${I.get('wifi')}<span>Open Wi-Fi Connect</span></button>` : ''}
                     ${l.type === 'upi' ? `<button type="button" class="btn btn-dark btn-sm" data-test-upi="${esc(l.id)}">${I.get('upi')}<span>Test Pay UPI</span></button>` : ''}
                   </div>
                   <label class="switch" title="Show/hide link on card">
@@ -1379,7 +1182,6 @@
             </div>
             <div class="group-add-bar">
               <button type="button" class="btn btn-gold btn-sm" data-add-link="${esc(g.id)}">${I.get('plus')}<span>${esc(S.t(state.language, 'addLink'))}</span></button>
-              <button type="button" class="btn btn-outline btn-sm" data-quick-type="wifi" data-gid="${esc(g.id)}">${I.get('wifi')}<span>+ Wi-Fi</span></button>
               <button type="button" class="btn btn-outline btn-sm" data-quick-type="upi" data-gid="${esc(g.id)}">${I.get('upi')}<span>+ UPI Pay</span></button>
             </div>
           </section>
@@ -1496,12 +1298,6 @@
     );
     mainArea.querySelectorAll('[data-clicks-link]').forEach((btn) =>
       btn.addEventListener('click', () => openClicksModal(btn.dataset.clicksLink))
-    );
-    mainArea.querySelectorAll('[data-test-wifi]').forEach((btn) =>
-      btn.addEventListener('click', () => {
-        const hit = findLink(btn.dataset.testWifi);
-        if (hit) openWifiConnectModal(hit.link);
-      })
     );
     mainArea.querySelectorAll('[data-test-upi]').forEach((btn) =>
       btn.addEventListener('click', () => {
@@ -1641,7 +1437,7 @@
       : {
           id: S.uid('lnk'),
           type: initialType || 'url',
-          title: initialType === 'wifi' ? 'Connect Wi-Fi' : initialType === 'upi' ? 'Pay upi' : '',
+          title: initialType === 'upi' ? 'Pay upi' : '',
           url: '',
           email: '',
           subject: '',
@@ -1652,11 +1448,6 @@
           jobTitle: '',
           website: '',
           address: '',
-          ssid: '',
-          password: '',
-          encryption: 'WPA',
-          hidden: false,
-          hidePassword: true,
           upiId: '',
           payeeName: state.profile.name,
           amount: '',
@@ -1666,7 +1457,7 @@
           clickLog: [],
         };
 
-    const types = ['url', 'wifi', 'upi', 'phone', 'email', 'sms', 'vcard', 'video'];
+    const types = ['url', 'upi', 'phone', 'email', 'sms', 'vcard', 'video'];
 
     function renderFields(type) {
       switch (type) {
@@ -1694,30 +1485,6 @@
           `;
         case 'video':
           return `<div class="field"><label>Video URL (YouTube, Vimeo, or MP4)</label><input class="input" data-f="url" value="${esc(draft.url)}" placeholder="https://youtube.com/watch?v=..."></div>`;
-        case 'wifi':
-          return `
-            <div class="field"><label>Wi-Fi Network Name (SSID)</label><input class="input" data-f="ssid" value="${esc(draft.ssid)}" placeholder="Office_WiFi"></div>
-            <div class="field"><label>Security Type</label>
-              <select class="select" data-f="encryption">
-                <option value="WPA" ${(draft.encryption || 'WPA') === 'WPA' ? 'selected' : ''}>WPA / WPA2 / WPA3</option>
-                <option value="WEP" ${draft.encryption === 'WEP' ? 'selected' : ''}>WEP</option>
-                <option value="nopass" ${draft.encryption === 'nopass' ? 'selected' : ''}>Open (No Password)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Wi-Fi Password</label>
-              <div class="password-wrap">
-                <input class="input" id="wifiModalPwdInput" type="password" data-f="password" value="${esc(draft.password)}" placeholder="Enter Wi-Fi password">
-                <button type="button" class="password-eye" id="wifiModalPwdEye" aria-label="Show password">${I.get('eye')}</button>
-              </div>
-            </div>
-            <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.84rem;color:var(--text-secondary);cursor:pointer">
-              <input type="checkbox" data-f="hidePassword" ${draft.hidePassword !== false ? 'checked' : ''}> Hide password from visitors (recommended)
-            </label>
-            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.84rem;color:var(--text-secondary);cursor:pointer">
-              <input type="checkbox" data-f="hidden" ${draft.hidden ? 'checked' : ''}> Hidden network (SSID not broadcast)
-            </label>
-          `;
         case 'upi':
           return `
             <div class="field"><label>UPI ID or UPI Number</label><input class="input" data-f="upiId" value="${esc(draft.upiId)}" placeholder="yourname@ybl / 9876543210@upi"></div>
@@ -1749,7 +1516,7 @@
         </div>
         <div class="field" style="margin-top:14px">
           <label>Button Title</label>
-          <input class="input" data-f="title" value="${esc(draft.title)}" placeholder="e.g. Pay upi, Office Wi-Fi, Instagram">
+          <input class="input" data-f="title" value="${esc(draft.title)}" placeholder="e.g. Pay upi, Instagram, Website">
         </div>
         <div id="linkTypeFields">${renderFields(draft.type)}</div>
         <div class="modal-actions">
@@ -1764,8 +1531,6 @@
               draft[key] = el.type === 'checkbox' ? el.checked : el.value;
             });
           }
-
-          bindPasswordToggle(box.querySelector('#wifiModalPwdEye'), box.querySelector('#wifiModalPwdInput'));
 
           box.querySelectorAll('[data-pick-type]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -1801,9 +1566,6 @@
               if (draft.website && !/^https?:\/\//i.test(draft.website.trim())) {
                 draft.website = 'https://' + draft.website.trim();
               }
-            }
-            if (draft.type === 'wifi' && !draft.ssid.trim()) {
-              return toast('Please enter a Wi-Fi network name (SSID).');
             }
             if (draft.type === 'upi' && !draft.upiId.trim()) {
               return toast('Please enter a UPI ID.');
@@ -2167,7 +1929,6 @@
   ------------------------------------------------------------------ */
   function renderShareTab() {
     const shareUrl = S.getShareUrl(state);
-    const wifiLink = state.groups.flatMap((g) => g.links).find((l) => l.type === 'wifi');
     const upiLink = state.groups.flatMap((g) => g.links).find((l) => l.type === 'upi');
     const webNfcSupported = 'NDEFReader' in window;
 
@@ -2216,12 +1977,6 @@
               <button class="btn btn-dark btn-sm" id="copyNfcUrlBtn">${I.get('copy')}<span>Copy URL</span></button>
             </div>
             <div class="nfc-tile">
-              <h4>${I.get('wifi')}<span>Direct Wi-Fi</span></h4>
-              <p>${wifiLink ? `SSID: <strong>${esc(wifiLink.ssid)}</strong>` : 'Add a Wi-Fi link in Links tab to enable.'}</p>
-              <button class="btn btn-outline btn-sm" id="writeNfcWifiBtn" ${wifiLink ? '' : 'disabled'}>${I.get('nfc')}<span>Write Wi-Fi Payload</span></button>
-              <button class="btn btn-dark btn-sm" id="copyNfcWifiBtn" ${wifiLink ? '' : 'disabled'}>${I.get('copy')}<span>Copy WIFI: String</span></button>
-            </div>
-            <div class="nfc-tile">
               <h4>${I.get('upi')}<span>Direct UPI Pay</span></h4>
               <p>${upiLink ? `UPI: <strong>${esc(upiLink.upiId)}</strong>` : 'Add a UPI link in Links tab to enable.'}</p>
               <button class="btn btn-outline btn-sm" id="writeNfcUpiBtn" ${upiLink ? '' : 'disabled'}>${I.get('nfc')}<span>Write UPI URI</span></button>
@@ -2233,7 +1988,7 @@
         <section class="card">
           <h2 class="card-title"><span>Publish & Backup</span></h2>
           <p style="font-size:.86rem;color:var(--text-secondary);margin-bottom:14px">
-            Export a single 100% standalone HTML card (with offline Wi-Fi & UPI QR codes baked right in) to host on GitHub Pages, Netlify, or any domain!
+            Export a single 100% standalone HTML card (with offline UPI QR code baked right in) to host on GitHub Pages, Netlify, or any domain!
           </p>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="btn btn-gold" id="exportHtmlBtn">${I.get('download')}<span>Export Standalone Card HTML</span></button>
@@ -2308,11 +2063,6 @@
     mainArea.querySelector('#writeNfcUrlBtn').addEventListener('click', () => writeNfcUrl(shareUrl, 'Profile URL'));
     mainArea.querySelector('#copyNfcUrlBtn').addEventListener('click', () => copyText(shareUrl, 'Profile URL copied!'));
 
-    if (wifiLink) {
-      const wifiPayload = S.buildWifiQrPayload(wifiLink);
-      mainArea.querySelector('#writeNfcWifiBtn').addEventListener('click', () => writeNfcUrl(wifiPayload, 'Wi-Fi payload'));
-      mainArea.querySelector('#copyNfcWifiBtn').addEventListener('click', () => copyText(wifiPayload, 'Wi-Fi payload copied!'));
-    }
     if (upiLink) {
       const upiUri = S.buildUpiUrl({
         upiId: upiLink.upiId,
@@ -2382,7 +2132,7 @@
         <section class="hero-card">
           <div style="margin-bottom:10px"><span class="feature-pill">${I.get('nfc')}<span>Quick Tap NFC Studio</span></span></div>
           <h1>Welcome back, ${esc(state.profile.name)}</h1>
-          <p>Build, customize, and program luxury black & metallic gold NFC smart cards with one-tap Wi-Fi connect, instant multi-app UPI payments, vCards, and live QR codes.</p>
+          <p>Build, customize, and program luxury black & metallic gold NFC smart cards with instant multi-app UPI payments, vCards, video embeds, and live QR codes.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="btn btn-gold" data-jump="profile">${I.get('profile')}<span>Edit Profile</span></button>
             <button class="btn btn-outline" data-jump="links">${I.get('links')}<span>Manage Links</span></button>
@@ -2425,7 +2175,7 @@
       <div class="container-wide">
         <div class="hero-card" style="margin-bottom:20px;text-align:center">
           <h1>Everything in Quick Tap is Free</h1>
-          <p style="margin:0 auto">Create unlimited digital NFC cards with custom branding, gradients, image backgrounds, button styles, Wi-Fi auto-connect QR & iOS profiles, and multi-app UPI payments at zero cost.</p>
+          <p style="margin:0 auto">Create unlimited digital NFC cards with custom branding, gradients, image backgrounds, button styles, vCards, and multi-app UPI payments at zero cost.</p>
         </div>
         <div class="pricing-grid">
           <div class="price-card featured">
@@ -2436,7 +2186,6 @@
               <li>${I.get('check')}<span>Custom Title, Logo & Favicon</span></li>
               <li>${I.get('check')}<span>Gradient & Image Backgrounds</span></li>
               <li>${I.get('check')}<span>All 12 Button Styles & Shapes</span></li>
-              <li>${I.get('check')}<span>Wi-Fi One-Tap QR & iOS Profile</span></li>
               <li>${I.get('check')}<span>Multi-App UPI (GPay / PhonePe / Paytm)</span></li>
               <li>${I.get('check')}<span>Web NFC Writer & Standalone Export</span></li>
             </ul>
@@ -2471,11 +2220,7 @@
             <p style="font-size:.84rem;color:var(--text-secondary);margin-top:6px">Go to the <strong>Share</strong> tab → click <strong>Export Standalone Card HTML</strong> → upload it to GitHub Pages (e.g. <code>quicktap/index.html</code>) or Netlify → write that URL onto your NFC card using Web NFC (Android Chrome) or the free <em>NFC Tools</em> app (iPhone).</p>
           </div>
           <div class="sub-box">
-            <div class="sub-box-label">2. How Wi-Fi one-tap connect works</div>
-            <p style="font-size:.84rem;color:var(--text-secondary);margin-top:6px">Click your <strong>Connect Wi-Fi</strong> button to get a standard <code>WIFI:T:WPA;...</code> QR code (scan to auto-join on Android/iOS), a downloadable Apple <code>.mobileconfig</code> auto-join profile, and an NFC Wi-Fi payload string.</p>
-          </div>
-          <div class="sub-box">
-            <div class="sub-box-label">3. How UPI payment launches the user's app</div>
+            <div class="sub-box-label">2. How UPI payment launches the user's app</div>
             <p style="font-size:.84rem;color:var(--text-secondary);margin-top:6px">Enter your UPI ID (e.g. <code>9876543210@ybl</code>) in the <strong>UPI Payment</strong> link. When tapped on mobile, the user can enter any amount and launch Google Pay, PhonePe, Paytm, or their default UPI app directly — or scan the live QR code on screen.</p>
           </div>
           <div style="margin-top:16px">
@@ -2588,7 +2333,7 @@
       if (userRaw) {
         try {
           const parsed = JSON.parse(userRaw);
-          if (parsed && parsed.profile) return { ...S.createDefaultState(), ...parsed };
+          if (parsed && parsed.profile) return { ...S.createDefaultState(), ...parsed, groups: S.cleanGroups(parsed.groups) };
         } catch {}
       }
     }
@@ -2599,7 +2344,7 @@
         const parsed = JSON.parse(legacyRaw);
         const legAlias = Auth ? Auth.normalizeUsername(parsed?.profile?.alias) : String(parsed?.profile?.alias || '').toLowerCase();
         if (parsed && parsed.profile && legAlias === clean) {
-          return { ...S.createDefaultState(), ...parsed };
+          return { ...S.createDefaultState(), ...parsed, groups: S.cleanGroups(parsed.groups) };
         }
       } catch {}
     }
@@ -2637,7 +2382,7 @@
     if (Auth && Auth.isCloudEnabled()) {
       Auth.fetchPublicCard(publicUsername).then((res) => {
         if (res && res.ok && res.card && res.card.profile) {
-          state = { ...S.createDefaultState(), ...res.card };
+          state = { ...S.createDefaultState(), ...res.card, groups: S.cleanGroups(res.card.groups) };
           render();
         } else {
           const fallback = loadLocalPublicCard(publicUsername);

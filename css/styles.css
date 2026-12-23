@@ -787,14 +787,6 @@ svg {
   color: var(--gold);
 }
 
-.link-type-pill.wifi {
-  color: #7dd3fc;
-}
-
-.link-type-pill.wifi svg {
-  color: #38bdf8;
-}
-
 .link-type-pill.upi {
   color: #86efac;
 }

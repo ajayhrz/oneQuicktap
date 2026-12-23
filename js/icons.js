@@ -62,7 +62,6 @@
     sms: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
     vcard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16c.5-1.8 1.9-2.8 3.5-2.8s3 1 3.5 2.8"/><line x1="14.5" y1="9.5" x2="19" y2="9.5"/><line x1="14.5" y1="13" x2="19" y2="13"/></svg>`,
     video: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><polygon points="22 7 17 12 22 17 22 7"/></svg>`,
-    wifi: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.2" fill="currentColor"/></svg>`,
     upi: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11"/><path d="M6 9h11"/><path d="M14 4c2 0 3 1.8 3 3.5S15.5 11 12 11H6l8 9"/></svg>`,
     play: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
 
@@ -94,7 +93,6 @@
     if (t === 'sms') return ICONS.sms;
     if (t === 'vcard') return ICONS.vcard;
     if (t === 'video') return ICONS.video;
-    if (t === 'wifi') return ICONS.wifi;
     if (t === 'upi') return ICONS.upi;
 
     const hay = `${link.title || ''} ${link.url || ''}`.toLowerCase();

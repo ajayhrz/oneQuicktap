@@ -229,25 +229,6 @@
             },
           ],
         },
-        {
-          id: 'grp_wifi',
-          name: 'Wi-Fi Access',
-          links: [
-            {
-              id: 'lnk_wifi',
-              type: 'wifi',
-              title: 'Connect Wi-Fi',
-              ssid: 'QuickTap_Guest',
-              password: '',
-              encryption: 'WPA',
-              hidden: false,
-              hidePassword: true,
-              enabled: true,
-              clicks: 12,
-              clickLog: [],
-            },
-          ],
-        },
       ],
       design: { ...DEFAULT_DESIGN },
       shareBaseUrl: 'https://ajayhrz.github.io/oneQuicktap',
@@ -333,25 +314,6 @@
             },
           ],
         },
-        {
-          id: uid('grp'),
-          name: 'Wi-Fi Access',
-          links: [
-            {
-              id: uid('lnk'),
-              type: 'wifi',
-              title: 'Connect Wi-Fi',
-              ssid: 'Guest_WiFi',
-              password: '',
-              encryption: 'WPA',
-              hidden: false,
-              hidePassword: true,
-              enabled: true,
-              clicks: 0,
-              clickLog: [],
-            },
-          ],
-        },
       ],
       design: { ...DEFAULT_DESIGN },
       shareBaseUrl: 'https://ajayhrz.github.io/oneQuicktap',
@@ -359,6 +321,16 @@
       language: 'en',
       updatedAt: Date.now(),
     };
+  }
+
+  function cleanGroups(groups) {
+    if (!Array.isArray(groups)) return [];
+    return groups
+      .map((g) => ({
+        ...g,
+        links: Array.isArray(g.links) ? g.links.filter((l) => l && l.type !== 'wifi') : [],
+      }))
+      .filter((g) => g.links.length > 0 || !/wi-?fi/i.test(String(g.name || '')));
   }
 
   function loadState(key, userFallback) {
@@ -374,7 +346,7 @@
         profile: { ...base.profile, ...(parsed.profile || {}) },
         brand: { ...base.brand, ...(parsed.brand || {}) },
         design: { ...DEFAULT_DESIGN, ...(parsed.design || {}) },
-        groups: Array.isArray(parsed.groups) ? parsed.groups : base.groups,
+        groups: Array.isArray(parsed.groups) ? cleanGroups(parsed.groups) : base.groups,
       };
     } catch (err) {
       console.warn('Quick Tap: failed to load state, resetting to defaults.', err);
@@ -392,99 +364,6 @@
       console.warn('Quick Tap: storage quota exceeded or blocked.', err);
       return false;
     }
-  }
-
-  function escapeWifiField(val) {
-    return String(val || '').replace(/([\\;,:"])/g, '\\$1');
-  }
-
-  function buildWifiQrPayload(link) {
-    const enc = (link.encryption || 'WPA').toUpperCase();
-    const ssid = escapeWifiField(String(link.ssid || '').trim());
-    const pass = enc === 'NOPASS' ? '' : escapeWifiField(link.password || '');
-    const hiddenPart = link.hidden ? 'H:true;' : '';
-    return `WIFI:T:${enc};S:${ssid};P:${pass};${hiddenPart};`;
-  }
-
-  function xmlEsc(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
-  }
-
-  function makeUuid() {
-    if (global.crypto && typeof global.crypto.randomUUID === 'function') {
-      return global.crypto.randomUUID().toUpperCase();
-    }
-    return 'XXXXXXXX-XXXX-4XXX-YXXX-XXXXXXXXXXXX'.replace(/[XY]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      const v = c === 'X' ? r : (r & 0x3) | 0x8;
-      return v.toString(16).toUpperCase();
-    });
-  }
-
-  function buildWifiMobileConfig(link) {
-    const ssid = String(link.ssid || 'QuickTap Wi-Fi').trim();
-    const pass = String(link.password || '');
-    const enc = (link.encryption || 'WPA').toUpperCase();
-    // Apple recommends "Any" for WPA/WPA2/WPA3 routers (avoids join failures on WPA2/WPA3 APs)
-    const encType = enc === 'NOPASS' ? 'None' : enc === 'WEP' ? 'WEP' : 'Any';
-    const passXml = enc === 'NOPASS'
-      ? ''
-      : `\n        <key>Password</key>\n        <string>${xmlEsc(pass)}</string>`;
-    const hidden = link.hidden ? 'true' : 'false';
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>PayloadContent</key>
-  <array>
-    <dict>
-      <key>AutoJoin</key>
-      <true/>
-      <key>EncryptionType</key>
-      <string>${encType}</string>
-      <key>HIDDEN_NETWORK</key>
-      <${hidden}/>
-      <key>IsHotspot</key>
-      <false/>${passXml}
-      <key>PayloadDescription</key>
-      <string>Quick Tap NFC Wi-Fi Auto-Configuration</string>
-      <key>PayloadDisplayName</key>
-      <string>${xmlEsc(ssid)} Wi-Fi</string>
-      <key>PayloadIdentifier</key>
-      <string>com.quicktap.wifi.${makeUuid()}</string>
-      <key>PayloadType</key>
-      <string>com.apple.wifi.managed</string>
-      <key>PayloadUUID</key>
-      <string>${makeUuid()}</string>
-      <key>PayloadVersion</key>
-      <integer>1</integer>
-      <key>ProxyType</key>
-      <string>None</string>
-      <key>SSID_STR</key>
-      <string>${xmlEsc(ssid)}</string>
-    </dict>
-  </array>
-  <key>PayloadDisplayName</key>
-  <string>Quick Tap — ${xmlEsc(ssid)}</string>
-  <key>PayloadIdentifier</key>
-  <string>com.quicktap.profile.${makeUuid()}</string>
-  <key>PayloadOrganization</key>
-  <string>Quick Tap</string>
-  <key>PayloadRemovalDisallowed</key>
-  <false/>
-  <key>PayloadType</key>
-  <string>Configuration</string>
-  <key>PayloadUUID</key>
-  <string>${makeUuid()}</string>
-  <key>PayloadVersion</key>
-  <integer>1</integer>
-</dict>
-</plist>`;
   }
 
   function buildUpiUrl({ upiId, payeeName, amount, note, scheme }) {
@@ -553,7 +432,6 @@
       case 'sms': return `${link.phone || ''}${link.message ? ' — ' + link.message : ''}`;
       case 'vcard': return [link.phone, link.email, link.org].filter(Boolean).join(' • ') || 'Download contact card (.vcf)';
       case 'video': return link.url || '';
-      case 'wifi': return `SSID: ${link.ssid || '—'} • ${(link.encryption || 'WPA').toUpperCase()}`;
       case 'upi': return `${link.upiId || 'Set UPI ID'}${link.amount ? ' • ₹' + link.amount : ''}`;
       default: return link.url || '';
     }
@@ -567,7 +445,6 @@
       sms: 'SMS',
       vcard: 'vCard',
       video: 'Video',
-      wifi: 'Wi-Fi',
       upi: 'UPI Payment',
     };
     return map[type] || 'URL';
@@ -701,8 +578,7 @@
     createStateForUser,
     loadState,
     saveState,
-    buildWifiQrPayload,
-    buildWifiMobileConfig,
+    cleanGroups,
     buildUpiUrl,
     buildVCard,
     getVideoEmbedUrl,
