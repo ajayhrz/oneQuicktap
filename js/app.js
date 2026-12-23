@@ -460,8 +460,8 @@
         <canvas id="wifiQrCanvas" style="display:none"></canvas>
         <img id="wifiQrImg" alt="Wi-Fi QR Code" style="width:220px;height:220px;display:block;border-radius:4px;-webkit-touch-callout:default">
       </div>
-      <div style="text-align:center;font-size:.76rem;color:var(--gold-light);margin:-4px 0 12px">
-        <strong>iPhone:</strong> Press &amp; hold the QR image above → tap <strong>Join Network</strong>
+      <div style="text-align:center;font-size:.76rem;color:var(--text-secondary);margin:-4px 0 12px">
+        Scan this QR with any phone camera, or use <strong>One-Tap Wi-Fi Profile</strong> below on iPhone/Mac.
       </div>
       <div class="cred-row">
         <div class="cred-row-meta">
@@ -506,8 +506,8 @@
       </div>
       <div class="note-box">
         <strong>How to join:</strong><br>
-        • <strong>iPhone / iPad / Mac:</strong> Tap the gold <code>.mobileconfig</code> button → open <strong>Settings → Profile Downloaded → Install</strong>.<br>
-        • <strong>Android:</strong> Scan this QR from another phone, or tap <strong>Download Wi-Fi QR</strong> and open it inside <strong>Wi-Fi Scanner / Google Lens</strong>.<br>
+        • <strong>iPhone (same phone):</strong> Tap the gold <code>.mobileconfig</code> button → <strong>Allow</strong> → <strong>Settings → Profile Downloaded → Install</strong> (or <strong>Save QR</strong> → open in <strong>Photos</strong> → tap QR → Join).<br>
+        • <strong>Android:</strong> Scan this QR from another phone, or tap <strong>Save QR</strong> and open it in <strong>Wi-Fi Scanner / Google Lens</strong>.<br>
         • ${isPasswordHidden ? 'Password is hidden here (use a separate guest Wi-Fi for public cards).' : 'Use a separate guest Wi-Fi for public cards.'}
       </div>
       `,
