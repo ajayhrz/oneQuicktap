@@ -403,15 +403,30 @@
   /* ------------------------------------------------------------------
      Wi-Fi One-Tap Connect Modal (QR + Password + iOS .mobileconfig + Web NFC)
   ------------------------------------------------------------------ */
-  function isAppleDevice() {
+  function isIOSDevice() {
     const ua = navigator.userAgent || '';
-    return /iPhone|iPad|iPod|Macintosh/i.test(ua);
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isAppleDevice() {
+    return isIOSDevice() || /Macintosh/i.test(navigator.userAgent || '');
   }
 
   function triggerWifiProfileDownload(link) {
     const xml = S.buildWifiMobileConfig(link);
     const fname = `${(link.ssid || 'wifi').replace(/[^a-z0-9_-]/gi, '_')}.mobileconfig`;
-    downloadFile(fname, xml, 'application/x-apple-aspen-config');
+    const blob = new Blob([xml], { type: 'application/x-apple-aspen-config' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    // On iPhone/iPad Safari, omitting `download` lets iOS show the native Configuration Profile "Allow" popup
+    if (!isIOSDevice()) {
+      a.download = fname;
+    }
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
     toast('Wi-Fi profile ready! Tap Allow → Settings → Profile Downloaded → Install.');
   }
 
@@ -441,7 +456,13 @@
               Tap <strong>Join Wi-Fi</strong> on iPhone/Mac, or scan the QR code with any phone camera to connect automatically.
             </p>`
       }
-      <div class="modal-qr-box"><canvas id="wifiQrCanvas"></canvas></div>
+      <div class="modal-qr-box" style="flex-direction:column;align-items:center;gap:6px">
+        <canvas id="wifiQrCanvas" style="display:none"></canvas>
+        <img id="wifiQrImg" alt="Wi-Fi QR Code" style="width:220px;height:220px;display:block;border-radius:4px;-webkit-touch-callout:default">
+      </div>
+      <div style="text-align:center;font-size:.76rem;color:var(--gold-light);margin:-4px 0 12px">
+        <strong>iPhone:</strong> Press &amp; hold the QR image above → tap <strong>Join Network</strong>
+      </div>
       <div class="cred-row">
         <div class="cred-row-meta">
           <div class="cred-row-label">Network Name (SSID)</div>
@@ -492,8 +513,10 @@
       `,
       (box) => {
         const canvas = box.querySelector('#wifiQrCanvas');
+        const imgEl = box.querySelector('#wifiQrImg');
         try {
           QR.renderToCanvas(canvas, payload, { size: 220, margin: 4, dark: '#000000', light: '#ffffff' });
+          if (imgEl) imgEl.src = canvas.toDataURL('image/png');
         } catch (err) {
           canvas.parentElement.innerHTML = `<span style="color:#000;font-size:.8rem;padding:12px">${esc(err.message)}</span>`;
         }
