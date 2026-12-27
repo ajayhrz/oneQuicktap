@@ -481,9 +481,8 @@
               <label>Your review draft (editable)</label>
               <textarea class="textarea" id="revDraftInput" placeholder="Write your honest experience in your own words...">${esc(prompts[0])}</textarea>
             </div>
-            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-              <button type="button" class="btn btn-outline" style="flex:1" id="copyRevDraftBtn">${I.get('copy')}<span>Copy Text</span></button>
-              <button type="button" class="btn btn-gold" style="flex:1.4" id="openGoogleRevBtn">${I.get('external')}<span>Submit Review</span></button>
+            <div style="display:flex;margin-top:12px">
+              <button type="button" class="btn btn-gold btn-full" id="openGoogleRevBtn">${I.get('external')}<span>Submit Review</span></button>
             </div>
           </div>
         `;
@@ -495,8 +494,7 @@
           <h3>${I.get('review')}<span>Review ${esc(biz)}</span></h3>
           <button class="icon-btn" data-close-modal aria-label="Close">${I.get('close')}</button>
         </div>
-        <p style="font-size:.86rem;color:var(--text-secondary);text-align:center">How was your experience with <strong>${esc(biz)}</strong>?</p>
-        <div class="star-row">${starsHtml}</div>
+        <p style="font-size:.86rem;color:var(--text-secondary);text-align:center">Pick a review quote for <strong>${esc(biz)}</strong> and tap <strong>Submit Review</strong>:</p>
         ${bodyHtml}
         `,
         (box) => {
