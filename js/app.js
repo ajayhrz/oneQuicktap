@@ -370,9 +370,6 @@
 
   function handleLinkAction(l) {
     switch (l.type) {
-      case 'upi':
-        openUpiPaymentModal(l);
-        break;
       case 'review':
         openReviewModal(l);
         break;
@@ -557,129 +554,6 @@
     }
 
     renderReviewStep();
-  }
-
-  /* ------------------------------------------------------------------
-     UPI Multi-App Payment Modal (GPay, PhonePe, Paytm, Default UPI + QR)
-  ------------------------------------------------------------------ */
-  function openUpiPaymentModal(link) {
-    const payeeName = link.payeeName || state.profile.name || 'Quick Tap Merchant';
-    const initialUpi = link.upiId || '';
-    const initialAmt = link.amount || '';
-    const initialNote = link.note || 'Quick Tap Payment';
-
-    openModal(
-      `
-      <div class="modal-head">
-        <h3>${I.get('upi')}<span>UPI Payment</span></h3>
-        <button class="icon-btn" data-close-modal aria-label="Close">${I.get('close')}</button>
-      </div>
-      <p style="font-size:.86rem;color:var(--text-secondary)">
-        Pay <strong>${esc(payeeName)}</strong> securely via Google Pay, PhonePe, Paytm, BHIM, or any UPI app.
-      </p>
-      <div class="modal-qr-box"><canvas id="upiQrCanvas"></canvas></div>
-      <div class="field">
-        <label>UPI ID / Number</label>
-        <div style="display:flex;gap:8px">
-          <input class="input" id="upiPayId" value="${esc(initialUpi)}" placeholder="example@ybl or 9876543210@upi">
-          <button class="btn btn-dark btn-sm" id="copyUpiIdBtn" type="button">${I.get('copy')}</button>
-        </div>
-      </div>
-      <div class="field">
-        <label>Amount (₹ INR — optional)</label>
-        <input class="input" id="upiPayAmt" type="number" min="1" step="0.01" value="${esc(initialAmt)}" placeholder="Enter amount or leave blank">
-        <div class="upi-amt-chips">
-          <button type="button" class="upi-chip" data-amt="100">₹100</button>
-          <button type="button" class="upi-chip" data-amt="250">₹250</button>
-          <button type="button" class="upi-chip" data-amt="500">₹500</button>
-          <button type="button" class="upi-chip" data-amt="1000">₹1000</button>
-          <button type="button" class="upi-chip" data-amt="">Clear</button>
-        </div>
-      </div>
-      <div class="field">
-        <label>Payment Note (optional)</label>
-        <input class="input" id="upiPayNote" value="${esc(initialNote)}" placeholder="Payment note">
-      </div>
-      <div style="margin-top:14px">
-        <a class="btn btn-gold btn-full" id="upiLaunchAny" href="#">${I.get('bolt')}<span>Pay with Any Installed UPI App</span></a>
-      </div>
-      <div class="upi-app-grid">
-        <a class="btn btn-dark" id="upiLaunchGpay" href="#">Google Pay</a>
-        <a class="btn btn-dark" id="upiLaunchPhonepe" href="#">PhonePe</a>
-        <a class="btn btn-dark" id="upiLaunchPaytm" href="#">Paytm</a>
-        <button class="btn btn-outline" id="upiDlQrBtn" type="button">${I.get('download')}<span>Save QR</span></button>
-      </div>
-      <div class="note-box">
-        <strong>Note:</strong> Direct app buttons require a verified merchant UPI ID. For personal UPI IDs (if an app shows <em>"Payment mode not allowed"</em>), use <strong>Save QR</strong> or scan the QR code above with any UPI app.
-      </div>
-      `,
-      (box) => {
-        const idInput = box.querySelector('#upiPayId');
-        const amtInput = box.querySelector('#upiPayAmt');
-        const noteInput = box.querySelector('#upiPayNote');
-        const canvas = box.querySelector('#upiQrCanvas');
-        const anyA = box.querySelector('#upiLaunchAny');
-        const gpayA = box.querySelector('#upiLaunchGpay');
-        const ppA = box.querySelector('#upiLaunchPhonepe');
-        const ptA = box.querySelector('#upiLaunchPaytm');
-
-        function sync() {
-          const id = idInput.value.trim();
-          const amt = amtInput.value.trim();
-          const note = noteInput.value.trim();
-          const baseOpts = { upiId: id, payeeName, amount: amt, note };
-          const universal = S.buildUpiUrl({ ...baseOpts, scheme: 'upi' });
-          anyA.href = universal;
-          gpayA.href = S.buildUpiUrl({ ...baseOpts, scheme: 'gpay' });
-          ppA.href = S.buildUpiUrl({ ...baseOpts, scheme: 'phonepe' });
-          ptA.href = S.buildUpiUrl({ ...baseOpts, scheme: 'paytm' });
-          if (id) {
-            try {
-              QR.renderToCanvas(canvas, universal, { size: 156, margin: 3, dark: '#000000', light: '#ffffff' });
-            } catch {
-              /* ignore invalid intermediate input */
-            }
-          }
-        }
-
-        sync();
-        idInput.addEventListener('input', sync);
-        amtInput.addEventListener('input', sync);
-        noteInput.addEventListener('input', sync);
-
-        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        [anyA, gpayA, ppA, ptA].forEach((anchor) => {
-          anchor.addEventListener('click', (e) => {
-            const id = idInput.value.trim();
-            if (!id) {
-              e.preventDefault();
-              toast('Please enter a valid UPI ID first.');
-              idInput.focus();
-              return;
-            }
-            if (!isMobile) {
-              e.preventDefault();
-              toast('UPI app links work on mobile. On desktop, scan the QR code with any UPI app.');
-            }
-          });
-        });
-
-        box.querySelectorAll('.upi-chip').forEach((chip) => {
-          chip.addEventListener('click', () => {
-            amtInput.value = chip.dataset.amt;
-            sync();
-          });
-        });
-        box.querySelector('#copyUpiIdBtn').addEventListener('click', () => copyText(idInput.value.trim(), 'UPI ID copied!'));
-        box.querySelector('#upiDlQrBtn').addEventListener('click', () => {
-          const a = document.createElement('a');
-          a.href = canvas.toDataURL('image/png');
-          a.download = `upi-${(idInput.value || 'pay').replace(/[^a-z0-9_-]/gi, '_')}-qr.png`;
-          a.click();
-          toast('UPI QR code saved!');
-        });
-      }
-    );
   }
 
   /* ------------------------------------------------------------------
@@ -1481,12 +1355,6 @@
     mainArea.querySelectorAll('[data-clicks-link]').forEach((btn) =>
       btn.addEventListener('click', () => openClicksModal(btn.dataset.clicksLink))
     );
-    mainArea.querySelectorAll('[data-test-upi]').forEach((btn) =>
-      btn.addEventListener('click', () => {
-        const hit = findLink(btn.dataset.testUpi);
-        if (hit) openUpiPaymentModal(hit.link);
-      })
-    );
     mainArea.querySelectorAll('[data-test-review]').forEach((btn) =>
       btn.addEventListener('click', () => {
         const hit = findLink(btn.dataset.testReview);
@@ -1648,7 +1516,7 @@
           clickLog: [],
         };
 
-    const types = ['url', 'upi', 'review', 'phone', 'email', 'sms', 'vcard', 'video'];
+    const types = ['url', 'review', 'phone', 'email', 'sms', 'vcard', 'video'];
 
     function renderFields(type) {
       switch (type) {
@@ -1676,13 +1544,6 @@
           `;
         case 'video':
           return `<div class="field"><label>Video URL (YouTube, Vimeo, or MP4)</label><input class="input" data-f="url" value="${esc(draft.url)}" placeholder="https://youtube.com/watch?v=..."></div>`;
-        case 'upi':
-          return `
-            <div class="field"><label>UPI ID or UPI Number</label><input class="input" data-f="upiId" value="${esc(draft.upiId)}" placeholder="yourname@ybl / 9876543210@upi"></div>
-            <div class="field"><label>Payee Name</label><input class="input" data-f="payeeName" value="${esc(draft.payeeName)}" placeholder="Ajay Mishra"></div>
-            <div class="field"><label>Default Amount ₹ (optional — user can change)</label><input class="input" data-f="amount" type="number" min="1" step="0.01" value="${esc(draft.amount)}" placeholder="Leave blank for custom amount"></div>
-            <div class="field"><label>Payment Note (optional)</label><input class="input" data-f="note" value="${esc(draft.note)}" placeholder="Quick Tap Payment"></div>
-          `;
         case 'review': {
           const catOpts = Object.entries(S.REVIEW_CATEGORIES)
             .map(([k, v]) => `<option value="${k}" ${(draft.category || 'general') === k ? 'selected' : ''}>${esc(v.label)}</option>`)
