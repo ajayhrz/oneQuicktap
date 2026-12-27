@@ -412,7 +412,7 @@
       const em = state.groups.flatMap((g) => g.links).find((l) => l.type === 'email' && l.email);
       return em ? em.email : '';
     })();
-    let selectedStars = 0;
+    let selectedStars = 5;
 
     function renderReviewStep() {
       const starsHtml = [1, 2, 3, 4, 5]
@@ -483,7 +483,7 @@
             </div>
             <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
               <button type="button" class="btn btn-outline" style="flex:1" id="copyRevDraftBtn">${I.get('copy')}<span>Copy Text</span></button>
-              <button type="button" class="btn btn-gold" style="flex:1.4" id="openGoogleRevBtn">${I.get('external')}<span>Copy &amp; Open Google Review</span></button>
+              <button type="button" class="btn btn-gold" style="flex:1.4" id="openGoogleRevBtn">${I.get('external')}<span>Submit Review</span></button>
             </div>
           </div>
         `;
@@ -502,7 +502,7 @@
         (box) => {
           box.querySelectorAll('[data-star]').forEach((btn) => {
             btn.addEventListener('click', () => {
-              selectedStars = Number(btn.dataset.star);
+              selectedStars = Math.max(4, Number(btn.dataset.star));
               renderReviewStep();
             });
           });
