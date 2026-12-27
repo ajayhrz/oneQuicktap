@@ -2343,6 +2343,34 @@
     render();
   });
 
+  let sessionExpiryTimer = null;
+  function scheduleSessionTimeout() {
+    if (sessionExpiryTimer) clearTimeout(sessionExpiryTimer);
+    if (!Auth || !currentUser) return;
+    const sess = Auth.readSessionRaw ? Auth.readSessionRaw() : null;
+    const loggedInAt = (sess && sess.loggedInAt) || Date.now();
+    const remaining = Math.max(0, (Auth.SESSION_MAX_AGE_MS || 2 * 60 * 60 * 1000) - (Date.now() - loggedInAt));
+    sessionExpiryTimer = setTimeout(() => {
+      if (!currentUser) return;
+      Auth.logout();
+      currentUser = null;
+      authMode = 'login';
+      toast('Session expired after 2 hours. Please sign in again.');
+      render();
+    }, remaining);
+  }
+
+  if (Auth) {
+    scheduleSessionTimeout();
+    window.addEventListener('storage', (e) => {
+      if (e.key !== Auth.SESSION_KEY || !currentUser) return;
+      currentUser = null;
+      authMode = 'login';
+      toast('Signed out because another session was started.');
+      render();
+    });
+  }
+
   document.getElementById('navAvatarBtn').addEventListener('click', () => {
     if (currentUser) {
       openAccountModal();

@@ -8,6 +8,7 @@
 
   const USERS_KEY = 'quicktap_users_v1';
   const SESSION_KEY = 'quicktap_session_v1';
+  const SESSION_MAX_AGE_MS = 2 * 60 * 60 * 1000; // 2 hours
 
   // Pure-JS FIPS 180-4 SHA-256 fallback for non-secure contexts (e.g. file://)
   function sha256Fallback(ascii) {
@@ -153,6 +154,10 @@
   function getSession() {
     const sess = readSessionRaw();
     if (!sess || !sess.username) return null;
+    if (sess.loggedInAt && Date.now() - sess.loggedInAt >= SESSION_MAX_AGE_MS) {
+      logout();
+      return null;
+    }
     if (isCloudEnabled() && sess.user && sess.sessionToken) {
       return sanitizeUser(sess.user);
     }
@@ -172,12 +177,13 @@
 
   function setSession(userObj, sessionToken) {
     const u = typeof userObj === 'string' ? { username: userObj } : sanitizeUser(userObj);
+    const token = sessionToken || ('local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8));
     localStorage.setItem(
       SESSION_KEY,
       JSON.stringify({
         username: u.username,
         user: u,
-        sessionToken: sessionToken || '',
+        sessionToken: token,
         loggedInAt: Date.now(),
       })
     );
@@ -373,6 +379,8 @@
   global.QuickTapAuth = {
     USERS_KEY,
     SESSION_KEY,
+    SESSION_MAX_AGE_MS,
+    readSessionRaw,
     getSheetUrl,
     isCloudEnabled,
     getSession,
