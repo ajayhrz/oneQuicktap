@@ -610,7 +610,7 @@
         <button class="btn btn-outline" id="upiDlQrBtn" type="button">${I.get('download')}<span>Save QR</span></button>
       </div>
       <div class="note-box">
-        Tap a button on your phone to launch the payment app directly with the UPI ID, amount & note pre-filled. On desktop, scan the QR code with any UPI app.
+        <strong>Note:</strong> Direct app buttons require a verified merchant UPI ID. For personal UPI IDs (if an app shows <em>"Payment mode not allowed"</em>), use <strong>Save QR</strong> or scan the QR code above with any UPI app.
       </div>
       `,
       (box) => {
@@ -646,6 +646,24 @@
         idInput.addEventListener('input', sync);
         amtInput.addEventListener('input', sync);
         noteInput.addEventListener('input', sync);
+
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        [anyA, gpayA, ppA, ptA].forEach((anchor) => {
+          anchor.addEventListener('click', (e) => {
+            const id = idInput.value.trim();
+            if (!id) {
+              e.preventDefault();
+              toast('Please enter a valid UPI ID first.');
+              idInput.focus();
+              return;
+            }
+            if (!isMobile) {
+              e.preventDefault();
+              toast('UPI app links work on mobile. On desktop, scan the QR code with any UPI app.');
+            }
+          });
+        });
+
         box.querySelectorAll('.upi-chip').forEach((chip) => {
           chip.addEventListener('click', () => {
             amtInput.value = chip.dataset.amt;
