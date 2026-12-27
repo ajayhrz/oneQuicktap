@@ -543,6 +543,7 @@
                 navigator.clipboard.writeText(txt).catch(() => {});
               }
               if (!link.url) return toast('No Google Review URL configured yet.');
+              closeModal();
               window.open(reviewUrl, '_blank', 'noopener');
               toast('Draft copied — paste & personalize it on Google!');
             });
