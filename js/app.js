@@ -542,8 +542,8 @@
               if (txt && navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText(txt).catch(() => {});
               }
-              if (!link.url) return toast('No Google Review URL configured yet.');
               closeModal();
+              if (!link.url) return toast('No Google Review URL configured yet.');
               window.open(reviewUrl, '_blank', 'noopener');
               toast('Draft copied — paste & personalize it on Google!');
             });
