@@ -370,6 +370,9 @@
 
   function handleLinkAction(l) {
     switch (l.type) {
+      case 'appointment':
+        openAppointmentModal(l);
+        break;
       case 'review':
         openReviewModal(l);
         break;
@@ -553,6 +556,111 @@
     }
 
     renderReviewStep();
+  }
+
+  /* ------------------------------------------------------------------
+     Appointment / Meeting Booking Modal
+  ------------------------------------------------------------------ */
+  function openAppointmentModal(link) {
+    const hostName = (link.businessName || state.profile.name || 'Host').trim();
+    const meetingTitle = (link.title || `Meeting with ${hostName}`).trim();
+    const durationMins = Math.max(15, parseInt(link.duration || '30', 10) || 30);
+    const waDigits = String(link.feedbackPhone || '').replace(/\D/g, '');
+    const ownerEmail = (() => {
+      const em = state.groups.flatMap((g) => g.links).find((l) => l.type === 'email' && l.email);
+      return em ? em.email : '';
+    })();
+
+    const today = new Date().toISOString().split('T')[0];
+
+    openModal(
+      `
+      <div class="modal-head">
+        <h3>${I.get('bolt')}<span>Book Appointment</span></h3>
+        <button class="icon-btn" data-close-modal aria-label="Close">${I.get('close')}</button>
+      </div>
+      <p style="font-size:.86rem;color:var(--text-secondary)">
+        Schedule a <strong>${durationMins}-minute</strong> meeting with <strong>${esc(hostName)}</strong>.
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+        <div class="field">
+          <label>Date</label>
+          <input class="input" id="apptDate" type="date" min="${today}" value="${today}">
+        </div>
+        <div class="field">
+          <label>Time</label>
+          <input class="input" id="apptTime" type="time" value="10:00">
+        </div>
+      </div>
+      <div class="field">
+        <label>Your Name</label>
+        <input class="input" id="apptName" placeholder="Enter your name">
+      </div>
+      <div class="field">
+        <label>Meeting Agenda / Details</label>
+        <textarea class="textarea" id="apptAgenda" placeholder="What would you like to discuss?"></textarea>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+        <button type="button" class="btn btn-gold btn-full" id="apptCalBtn">${I.get('external')}<span>Add to Google Calendar</span></button>
+        ${
+          waDigits.length >= 10
+            ? `<button type="button" class="btn btn-dark btn-full" id="apptWaBtn">${I.get('whatsapp')}<span>Send Request on WhatsApp</span></button>`
+            : ''
+        }
+        ${
+          ownerEmail
+            ? `<button type="button" class="btn btn-outline btn-full" id="apptEmailBtn">${I.get('email')}<span>Send Request via Email</span></button>`
+            : ''
+        }
+      </div>
+      `,
+      (box) => {
+        function getDetails() {
+          const date = box.querySelector('#apptDate').value;
+          const time = box.querySelector('#apptTime').value;
+          const name = (box.querySelector('#apptName').value || '').trim();
+          const agenda = (box.querySelector('#apptAgenda').value || '').trim();
+          return { date, time, name, agenda };
+        }
+
+        function formatGCalDates(dateStr, timeStr, mins) {
+          const start = new Date(`${dateStr}T${timeStr || '10:00'}:00`);
+          const end = new Date(start.getTime() + mins * 60000);
+          const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+          return `${fmt(start)}/${fmt(end)}`;
+        }
+
+        box.querySelector('#apptCalBtn').addEventListener('click', () => {
+          const { date, time, name, agenda } = getDetails();
+          if (!date || !time) return toast('Please select a date and time.');
+          const title = name ? `${meetingTitle} (${name})` : meetingTitle;
+          const details = `Agenda: ${agenda || 'General discussion'}\nBooked via Quick Tap`;
+          const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${formatGCalDates(date, time, durationMins)}&details=${encodeURIComponent(details)}`;
+          closeModal();
+          window.open(url, '_blank', 'noopener');
+          toast('Opening Google Calendar!');
+        });
+
+        box.querySelector('#apptWaBtn')?.addEventListener('click', () => {
+          const { date, time, name, agenda } = getDetails();
+          if (!date || !time) return toast('Please select a date and time.');
+          const msg = `Hi ${hostName}, I'd like to book a ${durationMins}-min meeting:\n• Date: ${date}\n• Time: ${time}${name ? `\n• Name: ${name}` : ''}\n• Agenda: ${agenda || 'General discussion'}`;
+          const waNum = waDigits.length === 10 ? `91${waDigits}` : waDigits;
+          closeModal();
+          window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+          toast('Opening WhatsApp to send booking request!');
+        });
+
+        box.querySelector('#apptEmailBtn')?.addEventListener('click', () => {
+          const { date, time, name, agenda } = getDetails();
+          if (!date || !time) return toast('Please select a date and time.');
+          const subject = `Meeting Request: ${date} at ${time}${name ? ` (${name})` : ''}`;
+          const body = `Hi ${hostName},\n\nI would like to schedule a ${durationMins}-minute meeting:\nDate: ${date}\nTime: ${time}${name ? `\nName: ${name}` : ''}\nAgenda: ${agenda || 'General discussion'}`;
+          closeModal();
+          window.location.href = `mailto:${encodeURIComponent(ownerEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        });
+      }
+    );
   }
 
   /* ------------------------------------------------------------------
@@ -1515,7 +1623,7 @@
           clickLog: [],
         };
 
-    const types = ['url', 'review', 'phone', 'email', 'sms', 'vcard', 'video'];
+    const types = ['url', 'appointment', 'review', 'phone', 'email', 'sms', 'vcard', 'video'];
 
     function renderFields(type) {
       switch (type) {
@@ -1543,6 +1651,12 @@
           `;
         case 'video':
           return `<div class="field"><label>Video URL (YouTube, Vimeo, or MP4)</label><input class="input" data-f="url" value="${esc(draft.url)}" placeholder="https://youtube.com/watch?v=..."></div>`;
+        case 'appointment':
+          return `
+            <div class="field"><label>Host / Business Name</label><input class="input" data-f="businessName" value="${esc(draft.businessName)}" placeholder="e.g. Ajay Mishra"></div>
+            <div class="field"><label>Duration (minutes)</label><input class="input" data-f="duration" type="number" min="15" step="15" value="${esc(draft.duration || '30')}" placeholder="30"></div>
+            <div class="field"><label>Host WhatsApp Number (optional, for instant booking alerts)</label><input class="input" data-f="feedbackPhone" value="${esc(draft.feedbackPhone)}" placeholder="+91 9876543210"></div>
+          `;
         case 'review': {
           const catOpts = Object.entries(S.REVIEW_CATEGORIES)
             .map(([k, v]) => `<option value="${k}" ${(draft.category || 'general') === k ? 'selected' : ''}>${esc(v.label)}</option>`)

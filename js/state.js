@@ -506,6 +506,7 @@
       video: 'Video',
       upi: 'UPI Payment',
       review: 'Google Review',
+      appointment: 'Book Appointment',
     };
     return map[type] || 'URL';
   }
