@@ -383,8 +383,8 @@
         Share your details with <strong>${esc(ownerName)}</strong>
       </p>
       <div style="margin-bottom:10px">
-        <input type="file" id="exScanInput" accept="image/*" capture="environment" style="display:none">
-        <button type="button" class="btn btn-outline btn-full" id="exScanBtn">${I.get('qr')}<span>Scan Business Card (Photo)</span></button>
+        <input type="file" id="exScanInput" accept="image/*" style="display:none">
+        <button type="button" class="btn btn-outline btn-full" id="exScanBtn">${I.get('qr')}<span>Scan Business Card (Camera / Gallery)</span></button>
         <div id="exScanStatus" style="font-size:.75rem;color:var(--gold-light);margin-top:4px;text-align:center"></div>
       </div>
       <div class="field">
