@@ -657,6 +657,11 @@
         const l = hit.link;
         if (!isPublicCardMode) {
           l.clicks = Number(l.clicks || 0) + 1;
+          try {
+            localStorage.setItem('quicktap_last_click_v1', JSON.stringify({ linkId: l.id, ts: Date.now() }));
+          } catch {
+            /* ignore */
+          }
           l.clickLog = Array.isArray(l.clickLog) ? l.clickLog : [];
           l.clickLog.unshift({ at: new Date().toISOString() });
           if (l.clickLog.length > 30) l.clickLog.pop();
@@ -2879,6 +2884,20 @@
         authMode = 'login';
         toast('Signed out because another session was started.');
         render();
+        return;
+      }
+      if (currentUser && e.key === 'quicktap_last_click_v1' && e.newValue) {
+        try {
+          const info = JSON.parse(e.newValue);
+          const hit = info && info.linkId ? findLink(info.linkId) : null;
+          if (hit) {
+            hit.link.clicks = Number(hit.link.clicks || 0) + 1;
+            persist();
+            if (activeView === 'editor' && activeTab === 'links') renderLinksTab();
+          }
+        } catch {
+          /* ignore */
+        }
         return;
       }
       if (currentUser && e.key === Auth.userStateKey(currentUser.username) && e.newValue) {
