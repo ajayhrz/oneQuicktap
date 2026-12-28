@@ -361,17 +361,101 @@
           <button type="button" class="qt-quick-btn" data-quick-action="save" data-target="${esc(vcardLink ? vcardLink.id : '')}">${I.get('vcard')}<span>Save</span></button>
           <button type="button" class="qt-quick-btn" data-quick-action="share">${I.get('share')}<span>Share</span></button>
         </div>
-        <button type="button" class="qt-exchange-btn" data-quick-action="save" data-target="${esc(vcardLink ? vcardLink.id : '')}">Exchange Contact Details</button>
+        <button type="button" class="qt-exchange-btn" data-quick-action="exchange" data-target="${esc(vcardLink ? vcardLink.id : '')}">Exchange Contact Details</button>
         ${groupsHtml || `<div style="color:${esc(d.descriptionColor)};opacity:.65;font-size:.86rem;margin-top:14px">Add links to see them appear here.</div>`}
         ${footerBadge ? `<div class="qt-card-footer">${footerBadge}</div>` : ''}
       </div>
     `;
   }
 
+  function openExchangeContactModal(vcardLinkId) {
+    const ownerName = (state.profile.name || 'this business').trim();
+    const phoneHit = state.groups.flatMap((g) => g.links).find((l) => l.type === 'phone' && l.phone);
+    const waDigits = String(phoneHit ? phoneHit.phone : '').replace(/\D/g, '');
+
+    openModal(
+      `
+      <div class="modal-head">
+        <h3>${I.get('vcard')}<span>Let's Connect</span></h3>
+        <button class="icon-btn" data-close-modal aria-label="Close">${I.get('close')}</button>
+      </div>
+      <p style="font-size:.86rem;color:var(--text-secondary)">
+        Share your details with <strong>${esc(ownerName)}</strong>
+      </p>
+      <div class="field">
+        <label>Full name *</label>
+        <input class="input" id="exName" placeholder="Enter your full name">
+      </div>
+      <div class="field">
+        <label>Mobile number *</label>
+        <input class="input" id="exPhone" type="tel" placeholder="+91 9876543210">
+      </div>
+      <div class="field">
+        <label>Email address</label>
+        <input class="input" id="exEmail" type="email" placeholder="you@example.com">
+      </div>
+      <div class="field">
+        <label>Company name</label>
+        <input class="input" id="exCompany" placeholder="Your company (optional)">
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:.8rem;color:var(--text-secondary);margin-top:10px;cursor:pointer">
+        <input type="checkbox" id="exAgree" style="margin-top:3px">
+        <span>I agree to share my details with this business for follow-up.</span>
+      </label>
+      <div style="margin-top:14px">
+        <button type="button" class="btn btn-gold btn-full" id="exSubmitBtn">${I.get('vcard')}<span>Exchange Contact</span></button>
+      </div>
+      <div style="text-align:center;font-size:.72rem;color:var(--text-muted);margin-top:12px">
+        Powered by QuickTap
+      </div>
+      `,
+      (box) => {
+        box.querySelector('#exSubmitBtn').addEventListener('click', () => {
+          const name = (box.querySelector('#exName').value || '').trim();
+          const phone = (box.querySelector('#exPhone').value || '').trim();
+          const email = (box.querySelector('#exEmail').value || '').trim();
+          const company = (box.querySelector('#exCompany').value || '').trim();
+          const agreed = box.querySelector('#exAgree').checked;
+
+          if (!name) return toast('Please enter your full name.');
+          if (!phone) return toast('Please enter your mobile number.');
+          if (!agreed) return toast('Please agree to share your details for follow-up.');
+
+          try {
+            const leads = JSON.parse(localStorage.getItem('quicktap_leads_v1') || '[]');
+            leads.push({ name, phone, email, company, owner: ownerName, createdAt: new Date().toISOString() });
+            localStorage.setItem('quicktap_leads_v1', JSON.stringify(leads));
+          } catch {
+            /* ignore storage errors */
+          }
+
+          closeModal();
+
+          if (vcardLinkId) {
+            const hit = findLink(vcardLinkId);
+            if (hit) handleLinkAction(hit.link);
+          }
+
+          if (waDigits.length >= 10) {
+            const waNum = waDigits.length === 10 ? `91${waDigits}` : waDigits;
+            const msg = `Hi ${ownerName}, I just shared my contact details via QuickTap:\n• Name: ${name}\n• Mobile: ${phone}${email ? `\n• Email: ${email}` : ''}${company ? `\n• Company: ${company}` : ''}`;
+            window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+          }
+
+          toast(`Contact exchanged! ${ownerName}'s contact is ready to save.`);
+        });
+      }
+    );
+  }
+
   function bindCardLinkClicks(container) {
     container.querySelectorAll('[data-quick-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const act = btn.dataset.quickAction;
+        if (act === 'exchange') {
+          openExchangeContactModal(btn.dataset.target);
+          return;
+        }
         if (act === 'share') {
           const shareUrl = S.getShareUrl(state) || window.location.href;
           if (navigator.share) {
