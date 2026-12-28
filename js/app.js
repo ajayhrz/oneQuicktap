@@ -1438,7 +1438,6 @@
             </div>
             <div class="group-add-bar">
               <button type="button" class="btn btn-gold btn-sm" data-add-link="${esc(g.id)}">${I.get('plus')}<span>${esc(S.t(state.language, 'addLink'))}</span></button>
-              <button type="button" class="btn btn-outline btn-sm" data-quick-type="upi" data-gid="${esc(g.id)}">${I.get('upi')}<span>+ UPI Pay</span></button>
               <button type="button" class="btn btn-outline btn-sm" data-quick-type="review" data-gid="${esc(g.id)}">${I.get('review')}<span>+ Google Review</span></button>
             </div>
           </section>
