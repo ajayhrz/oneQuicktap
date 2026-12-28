@@ -382,6 +382,11 @@
       <p style="font-size:.86rem;color:var(--text-secondary)">
         Share your details with <strong>${esc(ownerName)}</strong>
       </p>
+      <div style="margin-bottom:10px">
+        <input type="file" id="exScanInput" accept="image/*" capture="environment" style="display:none">
+        <button type="button" class="btn btn-outline btn-full" id="exScanBtn">${I.get('qr')}<span>Scan Business Card (Photo)</span></button>
+        <div id="exScanStatus" style="font-size:.75rem;color:var(--gold-light);margin-top:4px;text-align:center"></div>
+      </div>
       <div class="field">
         <label>Full name *</label>
         <input class="input" id="exName" placeholder="Enter your full name">
@@ -410,6 +415,68 @@
       </div>
       `,
       (box) => {
+        const scanInput = box.querySelector('#exScanInput');
+        const scanBtn = box.querySelector('#exScanBtn');
+        const scanStatus = box.querySelector('#exScanStatus');
+
+        function loadTesseract() {
+          if (window.Tesseract) return Promise.resolve(window.Tesseract);
+          return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+            s.onload = () => resolve(window.Tesseract);
+            s.onerror = () => reject(new Error('Failed to load OCR engine'));
+            document.head.appendChild(s);
+          });
+        }
+
+        function parseCardText(rawText) {
+          const lines = String(rawText || '')
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => l.length > 1);
+          const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+          const phoneMatch = rawText.match(/(?:\+?\d[\d\s\-()]{8,16}\d)/);
+          const nameLine = lines.find(
+            (l) =>
+              !/[@\d]/.test(l) &&
+              !/\b(pvt|ltd|llp|inc|corp|solutions|services|www\.|http)/i.test(l) &&
+              l.split(/\s+/).length <= 4
+          );
+          const companyLine = lines.find(
+            (l) => l !== nameLine && /\b(pvt|ltd|llp|inc|corp|solutions|services|studio|enterprises)\b/i.test(l)
+          );
+          return {
+            name: nameLine || '',
+            phone: phoneMatch ? phoneMatch[0].replace(/\s+/g, ' ').trim() : '',
+            email: emailMatch ? emailMatch[0] : '',
+            company: companyLine || '',
+          };
+        }
+
+        scanBtn?.addEventListener('click', () => scanInput?.click());
+        scanInput?.addEventListener('change', async () => {
+          const file = scanInput.files && scanInput.files[0];
+          if (!file) return;
+          scanBtn.disabled = true;
+          scanStatus.textContent = 'Scanning business card...';
+          try {
+            const Tesseract = await loadTesseract();
+            const res = await Tesseract.recognize(file, 'eng');
+            const parsed = parseCardText(res && res.data ? res.data.text : '');
+            if (parsed.name) box.querySelector('#exName').value = parsed.name;
+            if (parsed.phone) box.querySelector('#exPhone').value = parsed.phone;
+            if (parsed.email) box.querySelector('#exEmail').value = parsed.email;
+            if (parsed.company) box.querySelector('#exCompany').value = parsed.company;
+            scanStatus.textContent = parsed.name || parsed.phone ? 'Details extracted! Please verify below.' : 'Could not read clearly — please enter manually.';
+          } catch {
+            scanStatus.textContent = 'Scan failed — please enter details manually.';
+          } finally {
+            scanBtn.disabled = false;
+            scanInput.value = '';
+          }
+        });
+
         box.querySelector('#exSubmitBtn').addEventListener('click', () => {
           const name = (box.querySelector('#exName').value || '').trim();
           const phone = (box.querySelector('#exPhone').value || '').trim();
