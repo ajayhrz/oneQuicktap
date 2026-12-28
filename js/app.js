@@ -403,6 +403,10 @@
         <input class="input" id="exPhone" type="tel" placeholder="+91 9876543210">
       </div>
       <div class="field">
+        <label>Second mobile number (optional)</label>
+        <input class="input" id="exPhone2" type="tel" placeholder="Optional second number">
+      </div>
+      <div class="field">
         <label>Email address</label>
         <input class="input" id="exEmail" type="email" placeholder="you@example.com">
       </div>
@@ -510,12 +514,9 @@
               rawEl.value = rawText.trim();
               previewBox.style.display = 'block';
             }
-            const parsed = parseCardText(rawText);
-            if (parsed.name) box.querySelector('#exName').value = parsed.name;
-            if (parsed.phone) box.querySelector('#exPhone').value = parsed.phone;
-            if (parsed.email) box.querySelector('#exEmail').value = parsed.email;
-            if (parsed.company) box.querySelector('#exCompany').value = parsed.company;
-            scanStatus.textContent = parsed.name || parsed.phone ? 'Details extracted! Please verify below.' : 'Could not read clearly — try Rotate 90° or enter manually.';
+            scanStatus.textContent = rawText.trim()
+              ? 'Card scanned! Copy any text below into the form.'
+              : 'Could not read clearly — try Rotate 90° or type manually.';
           } catch {
             scanStatus.textContent = 'Scan failed — please enter details manually.';
           } finally {
@@ -542,6 +543,7 @@
         box.querySelector('#exSubmitBtn').addEventListener('click', () => {
           const name = (box.querySelector('#exName').value || '').trim();
           const phone = (box.querySelector('#exPhone').value || '').trim();
+          const phone2 = (box.querySelector('#exPhone2').value || '').trim();
           const email = (box.querySelector('#exEmail').value || '').trim();
           const company = (box.querySelector('#exCompany').value || '').trim();
           const agreed = box.querySelector('#exAgree').checked;
@@ -551,6 +553,12 @@
           if (phoneDigits.length < 10 || phoneDigits.length > 15) {
             return toast('Please enter a valid mobile number (10–15 digits).');
           }
+          if (phone2) {
+            const p2Digits = phone2.replace(/\D/g, '');
+            if (p2Digits.length < 10 || p2Digits.length > 15) {
+              return toast('Please enter a valid second mobile number (10–15 digits).');
+            }
+          }
           if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return toast('Please enter a valid email address.');
           }
@@ -558,7 +566,7 @@
 
           try {
             const leads = JSON.parse(localStorage.getItem('quicktap_leads_v1') || '[]');
-            leads.push({ name, phone, email, company, owner: ownerName, createdAt: new Date().toISOString() });
+            leads.push({ name, phone, phone2, email, company, owner: ownerName, createdAt: new Date().toISOString() });
             localStorage.setItem('quicktap_leads_v1', JSON.stringify(leads));
           } catch {
             /* ignore storage errors */
@@ -566,7 +574,10 @@
 
           closeModal();
 
-          const customerVcf = S.buildVCard({ fullName: name, phone, email, org: company }, state.profile);
+          let customerVcf = S.buildVCard({ fullName: name, phone, email, org: company }, state.profile);
+          if (phone2) {
+            customerVcf = customerVcf.replace('END:VCARD', `TEL;TYPE=WORK:${phone2}\r\nEND:VCARD`);
+          }
           const vcfBlob = new Blob([customerVcf], { type: 'text/vcard;charset=utf-8' });
           const vcfUrl = URL.createObjectURL(vcfBlob);
           const vcfA = document.createElement('a');
