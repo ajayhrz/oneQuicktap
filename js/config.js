@@ -8,6 +8,6 @@
 (function (global) {
   'use strict';
   global.QuickTapConfig = {
-    SHEET_API_URL: 'https://script.google.com/macros/s/AKfycbw71unnT1TkOqeU3KjSNEWySkpic0OkxUhlrYlYfOKkaPV3A2BLsbYNQY9U_lOm8pZh/exec',
+    SHEET_API_URL: 'https://script.google.com/macros/s/AKfycbyL5auSpIqbsId6QzzS4BV1pWyvVpj9BRurzGHOJU7T4old5roPFQLJghvyP_4lTRMgXQ/exec',
   };
 })(window);
