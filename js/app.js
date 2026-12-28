@@ -388,11 +388,14 @@
         <div id="exScanStatus" style="font-size:.75rem;color:var(--gold-light);margin-top:4px;text-align:center"></div>
         <div id="exScanPreview" style="display:none;margin-top:8px;padding:8px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.2)">
           <img id="exScanImg" alt="Scanned card" style="width:100%;max-height:140px;object-fit:contain;border-radius:6px;margin-bottom:6px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
             <label style="font-size:.72rem;color:var(--text-secondary);display:flex;align-items:center;gap:4px;cursor:pointer">
               <input type="checkbox" id="exHindiOpt"><span>Hindi OCR</span>
             </label>
-            <button type="button" class="btn btn-outline btn-sm" id="exRotateBtn">Rotate 90° &amp; Re-scan</button>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-outline btn-sm" id="exRotateBtn">Rotate 90°</button>
+              <button type="button" class="btn btn-gold btn-sm" id="exExtractBtn">Extract Text</button>
+            </div>
           </div>
           <textarea class="textarea" id="exRawText" readonly rows="3" style="font-size:.75rem;user-select:text" placeholder="Extracted text will appear here to copy/paste..."></textarea>
         </div>
@@ -502,11 +505,24 @@
           });
         }
 
+        async function showPreviewOnly(file, rotDeg) {
+          const processed = await preprocessCardImage(file, rotDeg);
+          const previewBox = box.querySelector('#exScanPreview');
+          const previewImg = box.querySelector('#exScanImg');
+          if (previewBox && previewImg) {
+            previewImg.src = processed instanceof HTMLCanvasElement ? processed.toDataURL('image/jpeg', 0.85) : URL.createObjectURL(file);
+            previewBox.style.display = 'block';
+          }
+          scanStatus.textContent = 'Rotate if needed, then click Extract Text.';
+        }
+
         async function runCardOcr(file, rotDeg) {
+          const extractBtn = box.querySelector('#exExtractBtn');
           scanBtn.disabled = true;
+          if (extractBtn) extractBtn.disabled = true;
           const useHindi = Boolean(box.querySelector('#exHindiOpt')?.checked);
           const lang = useHindi ? 'eng+hin' : 'eng';
-          scanStatus.textContent = useHindi ? 'Scanning (English + Hindi)...' : 'Scanning business card...';
+          scanStatus.textContent = useHindi ? 'Extracting (English + Hindi)...' : 'Extracting text...';
           try {
             const [Tesseract, processed] = await Promise.all([loadTesseract(), preprocessCardImage(file, rotDeg)]);
             const res = await Tesseract.recognize(processed, lang);
@@ -515,21 +531,16 @@
               .split(/\r?\n/)
               .map((l) => l.trim())
               .filter((l) => l.length >= 3 && /[a-zA-Z0-9\u0900-\u097F]{2,}/.test(l));
-            const previewBox = box.querySelector('#exScanPreview');
-            const previewImg = box.querySelector('#exScanImg');
             const rawEl = box.querySelector('#exRawText');
-            if (previewBox && previewImg && rawEl) {
-              previewImg.src = processed instanceof HTMLCanvasElement ? processed.toDataURL('image/jpeg', 0.85) : URL.createObjectURL(file);
-              rawEl.value = cleanLines.join('\n');
-              previewBox.style.display = 'block';
-            }
+            if (rawEl) rawEl.value = cleanLines.join('\n');
             scanStatus.textContent = cleanLines.length
-              ? 'Card scanned! Copy any text below into the form.'
-              : 'Could not read clearly — try Rotate 90° or type manually.';
+              ? 'Text extracted! Copy any details below into the form.'
+              : 'Could not read clearly — try rotating or type manually.';
           } catch {
-            scanStatus.textContent = 'Scan failed — please enter details manually.';
+            scanStatus.textContent = 'Extraction failed — please enter details manually.';
           } finally {
             scanBtn.disabled = false;
+            if (extractBtn) extractBtn.disabled = false;
           }
         }
 
@@ -539,13 +550,20 @@
           if (!file) return;
           lastScanFile = file;
           scanRotation = 0;
-          await runCardOcr(file, 0);
+          const rawEl = box.querySelector('#exRawText');
+          if (rawEl) rawEl.value = '';
+          await showPreviewOnly(file, 0);
           scanInput.value = '';
         });
 
         box.querySelector('#exRotateBtn')?.addEventListener('click', async () => {
           if (!lastScanFile) return;
           scanRotation = (scanRotation + 90) % 360;
+          await showPreviewOnly(lastScanFile, scanRotation);
+        });
+
+        box.querySelector('#exExtractBtn')?.addEventListener('click', async () => {
+          if (!lastScanFile) return;
           await runCardOcr(lastScanFile, scanRotation);
         });
 
