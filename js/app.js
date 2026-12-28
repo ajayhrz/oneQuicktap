@@ -311,10 +311,14 @@
                 videoBlock = `<div class="qt-card-video-wrap"><video src="${esc(emb.src)}" controls preload="metadata"></video></div>`;
               }
             }
+            const labelText =
+              l.type === 'appointment'
+                ? `${l.title || S.linkTypeLabel(l.type)} (${l.bizStart || '09:00'}–${l.bizEnd || '18:00'})`
+                : l.title || S.linkTypeLabel(l.type);
             return `
               <button type="button" class="qt-card-link" style="${btnStyle}" data-card-link="${esc(l.id)}">
                 ${iconRight ? '' : iconHtml}
-                <span class="qt-card-link-label" style="text-align:${labelAlign}">${esc(l.title || S.linkTypeLabel(l.type))}</span>
+                <span class="qt-card-link-label" style="text-align:${labelAlign}">${esc(labelText)}</span>
                 ${iconRight ? iconHtml : ''}
               </button>
               ${videoBlock}
