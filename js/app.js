@@ -592,6 +592,7 @@
           <input class="input" id="apptTime" type="time" value="10:00">
         </div>
       </div>
+      <div id="apptBookedList" style="font-size:.78rem;color:var(--gold-light);margin-top:4px;min-height:16px"></div>
       <div class="field">
         <label>Your Name</label>
         <input class="input" id="apptName" placeholder="Enter your name">
@@ -615,6 +616,84 @@
       </div>
       `,
       (box) => {
+        const APPT_STORAGE_KEY = 'quicktap_appts_v1';
+        const slotKey = link.id || 'default_appt';
+
+        function readAllSlots() {
+          try {
+            const raw = localStorage.getItem(APPT_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+          } catch {
+            return {};
+          }
+        }
+
+        function getDateSlots(dateStr) {
+          const all = readAllSlots();
+          const list = Array.isArray(all[slotKey]) ? all[slotKey] : [];
+          return list.filter((s) => s.date === dateStr);
+        }
+
+        function renderBookedForDate() {
+          const dateVal = box.querySelector('#apptDate').value;
+          const el = box.querySelector('#apptBookedList');
+          if (!el) return;
+          const slots = getDateSlots(dateVal);
+          if (!slots.length) {
+            el.textContent = '';
+            return;
+          }
+          el.textContent = `Booked on ${dateVal}: ` + slots.map((s) => `${s.startTime}–${s.endTime}`).join(', ');
+        }
+
+        function formatHHMM(ms) {
+          const d = new Date(ms);
+          return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function validateAndBookSlot(date, time, name) {
+          if (!date || !time) {
+            toast('Please select a date and time.');
+            return false;
+          }
+          const startMs = new Date(`${date}T${time}:00`).getTime();
+          if (Number.isNaN(startMs)) {
+            toast('Invalid date or time selected.');
+            return false;
+          }
+          if (startMs <= Date.now()) {
+            toast('Please choose a future date and time.');
+            return false;
+          }
+          const endMs = startMs + durationMins * 60000;
+          const existing = getDateSlots(date);
+          const clash = existing.find((s) => startMs < s.endMs && endMs > s.startMs);
+          if (clash) {
+            toast(`Time slot clashes with an existing booking (${clash.startTime}–${clash.endTime}).`);
+            return false;
+          }
+          const all = readAllSlots();
+          const list = Array.isArray(all[slotKey]) ? all[slotKey] : [];
+          list.push({
+            date,
+            startTime: formatHHMM(startMs),
+            endTime: formatHHMM(endMs),
+            startMs,
+            endMs,
+            name: name || 'Guest',
+          });
+          all[slotKey] = list;
+          try {
+            localStorage.setItem(APPT_STORAGE_KEY, JSON.stringify(all));
+          } catch {
+            /* ignore storage quota errors */
+          }
+          return true;
+        }
+
+        renderBookedForDate();
+        box.querySelector('#apptDate').addEventListener('change', renderBookedForDate);
+
         function getDetails() {
           const date = box.querySelector('#apptDate').value;
           const time = box.querySelector('#apptTime').value;
@@ -632,7 +711,7 @@
 
         box.querySelector('#apptCalBtn').addEventListener('click', () => {
           const { date, time, name, agenda } = getDetails();
-          if (!date || !time) return toast('Please select a date and time.');
+          if (!validateAndBookSlot(date, time, name)) return;
           const title = name ? `${meetingTitle} (${name})` : meetingTitle;
           const details = `Agenda: ${agenda || 'General discussion'}\nBooked via Quick Tap`;
           const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${formatGCalDates(date, time, durationMins)}&details=${encodeURIComponent(details)}`;
@@ -643,7 +722,7 @@
 
         box.querySelector('#apptWaBtn')?.addEventListener('click', () => {
           const { date, time, name, agenda } = getDetails();
-          if (!date || !time) return toast('Please select a date and time.');
+          if (!validateAndBookSlot(date, time, name)) return;
           const msg = `Hi ${hostName}, I'd like to book a ${durationMins}-min meeting:\n• Date: ${date}\n• Time: ${time}${name ? `\n• Name: ${name}` : ''}\n• Agenda: ${agenda || 'General discussion'}`;
           const waNum = waDigits.length === 10 ? `91${waDigits}` : waDigits;
           closeModal();
@@ -653,7 +732,7 @@
 
         box.querySelector('#apptEmailBtn')?.addEventListener('click', () => {
           const { date, time, name, agenda } = getDetails();
-          if (!date || !time) return toast('Please select a date and time.');
+          if (!validateAndBookSlot(date, time, name)) return;
           const subject = `Meeting Request: ${date} at ${time}${name ? ` (${name})` : ''}`;
           const body = `Hi ${hostName},\n\nI would like to schedule a ${durationMins}-minute meeting:\nDate: ${date}\nTime: ${time}${name ? `\nName: ${name}` : ''}\nAgenda: ${agenda || 'General discussion'}`;
           closeModal();
