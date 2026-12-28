@@ -436,13 +436,7 @@
             if (hit) handleLinkAction(hit.link);
           }
 
-          if (waDigits.length >= 10) {
-            const waNum = waDigits.length === 10 ? `91${waDigits}` : waDigits;
-            const msg = `Hi ${ownerName}, I just shared my contact details via QuickTap:\n• Name: ${name}\n• Mobile: ${phone}${email ? `\n• Email: ${email}` : ''}${company ? `\n• Company: ${company}` : ''}`;
-            window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-          }
-
-          toast(`Contact exchanged! ${ownerName}'s contact is ready to save.`);
+          toast(`Contact exchanged! ${ownerName}'s vCard is ready to save.`);
         });
       }
     );
