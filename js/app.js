@@ -388,6 +388,9 @@
         <div id="exScanStatus" style="font-size:.75rem;color:var(--gold-light);margin-top:4px;text-align:center"></div>
         <div id="exScanPreview" style="display:none;margin-top:8px;padding:8px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.2)">
           <img id="exScanImg" alt="Scanned card" style="width:100%;max-height:140px;object-fit:contain;border-radius:6px;margin-bottom:6px">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
+            <button type="button" class="btn btn-outline btn-sm" id="exRotateBtn">Rotate 90° &amp; Re-scan</button>
+          </div>
           <textarea class="textarea" id="exRawText" readonly rows="3" style="font-size:.75rem;user-select:text" placeholder="Extracted text will appear here to copy/paste..."></textarea>
         </div>
       </div>
@@ -460,7 +463,10 @@
           };
         }
 
-        function preprocessCardImage(file) {
+        let lastScanFile = null;
+        let scanRotation = 0;
+
+        function preprocessCardImage(file, rotDeg = 0) {
           return new Promise((resolve) => {
             const img = new Image();
             const url = URL.createObjectURL(file);
@@ -468,12 +474,17 @@
               URL.revokeObjectURL(url);
               const maxW = 1400;
               const scale = img.width > maxW ? maxW / img.width : 1;
+              const w = Math.round(img.width * scale);
+              const h = Math.round(img.height * scale);
+              const swap = rotDeg % 180 !== 0;
               const canvas = document.createElement('canvas');
-              canvas.width = Math.round(img.width * scale);
-              canvas.height = Math.round(img.height * scale);
+              canvas.width = swap ? h : w;
+              canvas.height = swap ? w : h;
               const ctx = canvas.getContext('2d');
               ctx.filter = 'grayscale(1) contrast(1.6) brightness(1.08)';
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              ctx.translate(canvas.width / 2, canvas.height / 2);
+              ctx.rotate((rotDeg * Math.PI) / 180);
+              ctx.drawImage(img, -w / 2, -h / 2, w, h);
               resolve(canvas);
             };
             img.onerror = () => {
@@ -484,21 +495,18 @@
           });
         }
 
-        scanBtn?.addEventListener('click', () => scanInput?.click());
-        scanInput?.addEventListener('change', async () => {
-          const file = scanInput.files && scanInput.files[0];
-          if (!file) return;
+        async function runCardOcr(file, rotDeg) {
           scanBtn.disabled = true;
-          scanStatus.textContent = 'Scanning business card...';
+          scanStatus.textContent = 'Scanning business card (English & Hindi)...';
           try {
-            const [Tesseract, processed] = await Promise.all([loadTesseract(), preprocessCardImage(file)]);
-            const res = await Tesseract.recognize(processed, 'eng');
+            const [Tesseract, processed] = await Promise.all([loadTesseract(), preprocessCardImage(file, rotDeg)]);
+            const res = await Tesseract.recognize(processed, 'eng+hin');
             const rawText = res && res.data ? res.data.text : '';
             const previewBox = box.querySelector('#exScanPreview');
             const previewImg = box.querySelector('#exScanImg');
             const rawEl = box.querySelector('#exRawText');
             if (previewBox && previewImg && rawEl) {
-              previewImg.src = URL.createObjectURL(file);
+              previewImg.src = processed instanceof HTMLCanvasElement ? processed.toDataURL('image/jpeg', 0.85) : URL.createObjectURL(file);
               rawEl.value = rawText.trim();
               previewBox.style.display = 'block';
             }
@@ -507,13 +515,28 @@
             if (parsed.phone) box.querySelector('#exPhone').value = parsed.phone;
             if (parsed.email) box.querySelector('#exEmail').value = parsed.email;
             if (parsed.company) box.querySelector('#exCompany').value = parsed.company;
-            scanStatus.textContent = parsed.name || parsed.phone ? 'Details extracted! Please verify below.' : 'Could not read clearly — please enter manually.';
+            scanStatus.textContent = parsed.name || parsed.phone ? 'Details extracted! Please verify below.' : 'Could not read clearly — try Rotate 90° or enter manually.';
           } catch {
             scanStatus.textContent = 'Scan failed — please enter details manually.';
           } finally {
             scanBtn.disabled = false;
-            scanInput.value = '';
           }
+        }
+
+        scanBtn?.addEventListener('click', () => scanInput?.click());
+        scanInput?.addEventListener('change', async () => {
+          const file = scanInput.files && scanInput.files[0];
+          if (!file) return;
+          lastScanFile = file;
+          scanRotation = 0;
+          await runCardOcr(file, 0);
+          scanInput.value = '';
+        });
+
+        box.querySelector('#exRotateBtn')?.addEventListener('click', async () => {
+          if (!lastScanFile) return;
+          scanRotation = (scanRotation + 90) % 360;
+          await runCardOcr(lastScanFile, scanRotation);
         });
 
         box.querySelector('#exSubmitBtn').addEventListener('click', () => {
