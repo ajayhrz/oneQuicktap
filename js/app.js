@@ -437,14 +437,12 @@
             .filter((l) => l.length > 1);
           const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
           const phoneMatch = rawText.match(/(?:\+?\d[\d\s\-()]{8,16}\d)/);
+          const bizWords = /\b(pvt|ltd|llp|llc|inc|corp|solutions|services|studio|enterprises|clinic|chambers|properties|associates|group|hotel|palace|agency|hospital|digital|tech|www\.|http)\b/i;
           const nameLine = lines.find(
-            (l) =>
-              !/[@\d]/.test(l) &&
-              !/\b(pvt|ltd|llp|inc|corp|solutions|services|www\.|http)/i.test(l) &&
-              l.split(/\s+/).length <= 4
+            (l) => !/[@\d]/.test(l) && !bizWords.test(l) && l.split(/\s+/).length <= 4
           );
           const companyLine = lines.find(
-            (l) => l !== nameLine && /\b(pvt|ltd|llp|inc|corp|solutions|services|studio|enterprises)\b/i.test(l)
+            (l) => l !== nameLine && bizWords.test(l) && !/www\.|http/i.test(l)
           );
           return {
             name: nameLine || '',
