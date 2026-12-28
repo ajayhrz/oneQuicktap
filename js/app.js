@@ -431,12 +431,16 @@
 
           closeModal();
 
-          if (vcardLinkId) {
-            const hit = findLink(vcardLinkId);
-            if (hit) handleLinkAction(hit.link);
-          }
+          const customerVcf = S.buildVCard({ fullName: name, phone, email, org: company }, state.profile);
+          const vcfBlob = new Blob([customerVcf], { type: 'text/vcard;charset=utf-8' });
+          const vcfUrl = URL.createObjectURL(vcfBlob);
+          const vcfA = document.createElement('a');
+          vcfA.href = vcfUrl;
+          vcfA.download = `${name.replace(/[^a-z0-9_-]/gi, '_') || 'contact'}.vcf`;
+          vcfA.click();
+          setTimeout(() => URL.revokeObjectURL(vcfUrl), 1500);
 
-          toast(`Contact exchanged! ${ownerName}'s vCard is ready to save.`);
+          toast(`Saved ${name}'s contact as vCard (.vcf)!`);
         });
       }
     );
