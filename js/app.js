@@ -2874,11 +2874,21 @@
   if (Auth) {
     scheduleSessionTimeout();
     window.addEventListener('storage', (e) => {
-      if (e.key !== Auth.SESSION_KEY || !currentUser) return;
-      currentUser = null;
-      authMode = 'login';
-      toast('Signed out because another session was started.');
-      render();
+      if (e.key === Auth.SESSION_KEY && currentUser) {
+        currentUser = null;
+        authMode = 'login';
+        toast('Signed out because another session was started.');
+        render();
+        return;
+      }
+      if (currentUser && e.key === Auth.userStateKey(currentUser.username) && e.newValue) {
+        try {
+          state = JSON.parse(e.newValue);
+          if (activeView === 'editor' && activeTab === 'links') renderLinksTab();
+        } catch {
+          /* ignore */
+        }
+      }
     });
   }
 
