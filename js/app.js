@@ -537,7 +537,11 @@
                   body: JSON.stringify({ action: 'scanCard', imageBase64: base64, mimeType: 'image/jpeg' }),
                 });
                 const aiJson = await aiRes.json();
-                if (aiJson && aiJson.ok && aiJson.text) rawText = aiJson.text;
+                if (aiJson && aiJson.ok && aiJson.text) {
+                  rawText = aiJson.text;
+                } else if (aiJson && aiJson.error) {
+                  scanStatus.textContent = `AI note: ${aiJson.error} — using offline OCR...`;
+                }
               } catch {
                 /* fallback to Tesseract */
               }
