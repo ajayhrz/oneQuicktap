@@ -122,7 +122,7 @@
     const fromLocal = (() => {
       try { return localStorage.getItem('quicktap_sheet_api_url') || ''; } catch { return ''; }
     })();
-    return String(fromLocal || fromCfg || '').trim();
+    return String(fromCfg || fromLocal || '').trim();
   }
 
   function isCloudEnabled() {
