@@ -436,7 +436,11 @@
             .map((l) => l.trim())
             .filter((l) => l.length > 1);
           const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-          const phoneMatch = rawText.match(/(?:\+?\d[\d\s\-()]{8,16}\d)/);
+          const phoneCandidates = rawText.match(/(?:\+?\d[\d\s\-()]{8,18}\d)/g) || [];
+          const validPhone = phoneCandidates.find((p) => {
+            const d = p.replace(/\D/g, '');
+            return d.length >= 10 && d.length <= 15;
+          });
           const bizWords = /\b(pvt|ltd|llp|llc|inc|corp|solutions|services|studio|enterprises|clinic|chambers|properties|associates|group|hotel|palace|agency|hospital|digital|tech|www\.|http)\b/i;
           const nameLine = lines.find(
             (l) => !/[@\d]/.test(l) && !bizWords.test(l) && l.split(/\s+/).length <= 4
@@ -446,7 +450,7 @@
           );
           return {
             name: nameLine || '',
-            phone: phoneMatch ? phoneMatch[0].replace(/\s+/g, ' ').trim() : '',
+            phone: validPhone ? validPhone.replace(/\s+/g, ' ').trim() : '',
             email: emailMatch ? emailMatch[0] : '',
             company: companyLine || '',
           };
