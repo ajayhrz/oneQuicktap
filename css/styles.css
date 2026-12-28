@@ -2246,3 +2246,25 @@ body.auth-gate-mode .main-area {
   height: 18px;
   color: #d4af37;
 }
+
+/* LinkedIn-style Profile Banner */
+.qt-card-banner {
+  width: calc(100% + 40px);
+  margin: -22px -20px 0 -20px;
+  height: 118px;
+  overflow: hidden;
+  border-radius: 18px 18px 0 0;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+}
+.qt-card-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.qt-card-avatar.has-banner {
+  margin-top: -42px;
+  position: relative;
+  z-index: 2;
+  background: #0b0b0e;
+}
