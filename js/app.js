@@ -452,6 +452,30 @@
           };
         }
 
+        function preprocessCardImage(file) {
+          return new Promise((resolve) => {
+            const img = new Image();
+            const url = URL.createObjectURL(file);
+            img.onload = () => {
+              URL.revokeObjectURL(url);
+              const maxW = 1400;
+              const scale = img.width > maxW ? maxW / img.width : 1;
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              const ctx = canvas.getContext('2d');
+              ctx.filter = 'grayscale(1) contrast(1.6) brightness(1.08)';
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas);
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(url);
+              resolve(file);
+            };
+            img.src = url;
+          });
+        }
+
         scanBtn?.addEventListener('click', () => scanInput?.click());
         scanInput?.addEventListener('change', async () => {
           const file = scanInput.files && scanInput.files[0];
@@ -459,8 +483,8 @@
           scanBtn.disabled = true;
           scanStatus.textContent = 'Scanning business card...';
           try {
-            const Tesseract = await loadTesseract();
-            const res = await Tesseract.recognize(file, 'eng');
+            const [Tesseract, processed] = await Promise.all([loadTesseract(), preprocessCardImage(file)]);
+            const res = await Tesseract.recognize(processed, 'eng');
             const parsed = parseCardText(res && res.data ? res.data.text : '');
             if (parsed.name) box.querySelector('#exName').value = parsed.name;
             if (parsed.phone) box.querySelector('#exPhone').value = parsed.phone;
