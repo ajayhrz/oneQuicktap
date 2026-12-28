@@ -386,6 +386,10 @@
         <input type="file" id="exScanInput" accept="image/*" style="display:none">
         <button type="button" class="btn btn-outline btn-full" id="exScanBtn">${I.get('qr')}<span>Scan Business Card (Camera / Gallery)</span></button>
         <div id="exScanStatus" style="font-size:.75rem;color:var(--gold-light);margin-top:4px;text-align:center"></div>
+        <div id="exScanPreview" style="display:none;margin-top:8px;padding:8px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.2)">
+          <img id="exScanImg" alt="Scanned card" style="width:100%;max-height:140px;object-fit:contain;border-radius:6px;margin-bottom:6px">
+          <textarea class="textarea" id="exRawText" readonly rows="3" style="font-size:.75rem;user-select:text" placeholder="Extracted text will appear here to copy/paste..."></textarea>
+        </div>
       </div>
       <div class="field">
         <label>Full name *</label>
@@ -489,7 +493,16 @@
           try {
             const [Tesseract, processed] = await Promise.all([loadTesseract(), preprocessCardImage(file)]);
             const res = await Tesseract.recognize(processed, 'eng');
-            const parsed = parseCardText(res && res.data ? res.data.text : '');
+            const rawText = res && res.data ? res.data.text : '';
+            const previewBox = box.querySelector('#exScanPreview');
+            const previewImg = box.querySelector('#exScanImg');
+            const rawEl = box.querySelector('#exRawText');
+            if (previewBox && previewImg && rawEl) {
+              previewImg.src = URL.createObjectURL(file);
+              rawEl.value = rawText.trim();
+              previewBox.style.display = 'block';
+            }
+            const parsed = parseCardText(rawText);
             if (parsed.name) box.querySelector('#exName').value = parsed.name;
             if (parsed.phone) box.querySelector('#exPhone').value = parsed.phone;
             if (parsed.email) box.querySelector('#exEmail').value = parsed.email;
