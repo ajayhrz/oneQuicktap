@@ -373,7 +373,18 @@
       btn.addEventListener('click', () => {
         const act = btn.dataset.quickAction;
         if (act === 'share') {
-          copyText(window.location.href, 'Profile link copied!');
+          const shareUrl = S.getShareUrl(state) || window.location.href;
+          if (navigator.share) {
+            navigator
+              .share({
+                title: state.profile.name || 'Quick Tap Digital Card',
+                text: `Connect with ${state.profile.name || 'me'} on Quick Tap`,
+                url: shareUrl,
+              })
+              .catch(() => copyText(shareUrl, 'Profile link copied!'));
+          } else {
+            copyText(shareUrl, 'Profile link copied!');
+          }
           return;
         }
         const targetId = btn.dataset.target;
