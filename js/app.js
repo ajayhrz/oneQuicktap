@@ -312,10 +312,9 @@
               }
             }
             return `
-              <button type="button" class="qt-card-link" style="${btnStyle}" data-card-link="${esc(l.id)}">
-                ${iconRight ? '' : iconHtml}
-                <span class="qt-card-link-label" style="text-align:${labelAlign}">${esc(l.title || S.linkTypeLabel(l.type))}</span>
-                ${iconRight ? iconHtml : ''}
+              <button type="button" class="qt-card-link-tile" data-card-link="${esc(l.id)}">
+                <span class="qt-card-link-icon">${iconSvg}</span>
+                <span class="qt-card-link-label">${esc(l.title || S.linkTypeLabel(l.type))}</span>
               </button>
               ${videoBlock}
             `;
@@ -327,7 +326,7 @@
             <div class="qt-card-gtitle" style="color:${esc(d.groupTextColor)};text-align:${esc(d.groupAlign || 'left')};${computeGroupBorderStyleCss(d)}">
               ${esc(g.name)}
             </div>
-            <div class="qt-card-links">${itemsHtml}</div>
+            <div class="qt-card-links-grid">${itemsHtml}</div>
           </div>
         `;
       })
@@ -346,12 +345,23 @@
       ? `<div class="qt-card-desc" style="color:${esc(d.descriptionColor)};font-size:.78rem;opacity:.85;margin-top:4px">Business Hours: ${esc(apptLink.bizStart || '09:00')} – ${esc(apptLink.bizEnd || '18:00')}</div>`
       : '';
 
+    const phoneLink = dataState.groups.flatMap((g) => g.links).find((l) => l.type === 'phone' && l.phone);
+    const waLink = dataState.groups.flatMap((g) => g.links).find((l) => /wa\.me|whatsapp/i.test(l.url || ''));
+    const vcardLink = dataState.groups.flatMap((g) => g.links).find((l) => l.type === 'vcard');
+
     return `
       <div class="qt-card-canvas" style="max-width:${maxW}">
         <div class="qt-card-avatar ${esc(shape)}" style="border-color:${esc(d.avatarBorderColor || '#d4af37')}">${avatarInner}</div>
         <div class="qt-card-name" style="color:${esc(d.nameColor)}">${esc(p.name || 'Your Name')}</div>
         ${p.showDescription && p.description ? `<div class="qt-card-desc" style="color:${esc(d.descriptionColor)}">${esc(p.description)}</div>` : ''}
         ${bizHoursHtml}
+        <div class="qt-quick-actions">
+          <button type="button" class="qt-quick-btn" data-quick-action="call" data-target="${esc(phoneLink ? phoneLink.id : '')}">${I.get('phone')}<span>Call</span></button>
+          <button type="button" class="qt-quick-btn" data-quick-action="chat" data-target="${esc(waLink ? waLink.id : '')}">${I.get('whatsapp')}<span>Chat</span></button>
+          <button type="button" class="qt-quick-btn" data-quick-action="save" data-target="${esc(vcardLink ? vcardLink.id : '')}">${I.get('vcard')}<span>Save</span></button>
+          <button type="button" class="qt-quick-btn" data-quick-action="share">${I.get('share')}<span>Share</span></button>
+        </div>
+        <button type="button" class="qt-exchange-btn" data-quick-action="save" data-target="${esc(vcardLink ? vcardLink.id : '')}">Exchange Contact Details</button>
         ${groupsHtml || `<div style="color:${esc(d.descriptionColor)};opacity:.65;font-size:.86rem;margin-top:14px">Add links to see them appear here.</div>`}
         ${footerBadge ? `<div class="qt-card-footer">${footerBadge}</div>` : ''}
       </div>
@@ -359,6 +369,21 @@
   }
 
   function bindCardLinkClicks(container) {
+    container.querySelectorAll('[data-quick-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.quickAction;
+        if (act === 'share') {
+          copyText(window.location.href, 'Profile link copied!');
+          return;
+        }
+        const targetId = btn.dataset.target;
+        if (targetId) {
+          const hit = findLink(targetId);
+          if (hit) return handleLinkAction(hit.link);
+        }
+        toast('Add a matching link in the Links tab to enable this action.');
+      });
+    });
     container.querySelectorAll('[data-card-link]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const hit = findLink(btn.dataset.cardLink);
