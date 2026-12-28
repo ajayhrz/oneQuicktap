@@ -349,9 +349,14 @@
     const waLink = dataState.groups.flatMap((g) => g.links).find((l) => /wa\.me|whatsapp/i.test(l.url || ''));
     const vcardLink = dataState.groups.flatMap((g) => g.links).find((l) => l.type === 'vcard');
 
+    const bannerHtml = p.banner
+      ? `<div class="qt-card-banner"><img src="${esc(p.banner)}" alt="Profile Banner"></div>`
+      : '';
+
     return `
       <div class="qt-card-canvas" style="max-width:${maxW}">
-        <div class="qt-card-avatar ${esc(shape)}" style="border-color:${esc(d.avatarBorderColor || '#d4af37')}">${avatarInner}</div>
+        ${bannerHtml}
+        <div class="qt-card-avatar ${esc(shape)}${p.banner ? ' has-banner' : ''}" style="border-color:${esc(d.avatarBorderColor || '#d4af37')}">${avatarInner}</div>
         <div class="qt-card-name" style="color:${esc(d.nameColor)}">${esc(p.name || 'Your Name')}</div>
         ${p.showDescription && p.description ? `<div class="qt-card-desc" style="color:${esc(d.descriptionColor)}">${esc(p.description)}</div>` : ''}
         ${bizHoursHtml}
@@ -1413,6 +1418,17 @@
                 }
               </div>
             </div>
+            <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:.82rem;font-weight:600;color:var(--text-primary)">Profile Banner (LinkedIn-style)</div>
+                <div style="font-size:.75rem;color:var(--text-muted)">${p.banner ? 'Custom banner uploaded' : 'Optional cover banner above your photo'}</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <label class="btn btn-outline btn-sm" style="cursor:pointer" for="bannerInput">${I.get('plus')}<span>${p.banner ? 'Change Banner' : 'Upload Banner'}</span></label>
+                ${p.banner ? `<button type="button" class="btn btn-outline btn-sm" id="removeBannerBtn">Remove</button>` : ''}
+                <input type="file" id="bannerInput" accept="image/*" hidden>
+              </div>
+            </div>
           </div>
 
           <div class="sub-box">
@@ -1558,6 +1574,37 @@
     `;
 
     // Profile handlers
+    mainArea.querySelector('#bannerInput')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const img = new Image();
+      const url = URL.createObjectURL(f);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        state.profile.banner = canvas.toDataURL('image/jpeg', 0.82);
+        persist();
+        renderProfileTab();
+        toast('Profile banner updated!');
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        toast('Could not load banner image.');
+      };
+      img.src = url;
+    });
+    mainArea.querySelector('#removeBannerBtn')?.addEventListener('click', () => {
+      state.profile.banner = '';
+      persist();
+      renderProfileTab();
+      toast('Profile banner removed.');
+    });
+
     mainArea.querySelector('#avatarInput')?.addEventListener('change', (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
