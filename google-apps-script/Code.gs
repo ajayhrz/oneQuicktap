@@ -272,47 +272,6 @@ function doPost(e) {
       return jsonOut({ ok: true });
     }
 
-    if (action === 'scanCard') {
-      var apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-      if (!apiKey) return jsonOut({ ok: false, error: 'GEMINI_API_KEY not configured in Script Properties.' });
-      var imgBase64 = String(body.imageBase64 || '');
-      if (!imgBase64) return jsonOut({ ok: false, error: 'Missing imageBase64.' });
-      var mime = String(body.mimeType || 'image/jpeg');
-      var payload = {
-        contents: [
-          {
-            parts: [
-              {
-                text:
-                  'Extract the contact details from this business card image. Return ONLY clean plain text lines (Name, Company, Mobile Numbers, Email, Website/Address) with no markdown or extra commentary.'
-              },
-              { inline_data: { mime_type: mime, data: imgBase64 } }
-            ]
-          }
-        ]
-      };
-      var resp = UrlFetchApp.fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey),
-        {
-          method: 'post',
-          contentType: 'application/json',
-          payload: JSON.stringify(payload),
-          muteHttpExceptions: true
-        }
-      );
-      var data = JSON.parse(resp.getContentText() || '{}');
-      var text =
-        (data.candidates &&
-          data.candidates[0] &&
-          data.candidates[0].content &&
-          data.candidates[0].content.parts &&
-          data.candidates[0].content.parts[0] &&
-          data.candidates[0].content.parts[0].text) ||
-        '';
-      if (!text) return jsonOut({ ok: false, error: (data.error && data.error.message) || 'AI extraction failed.' });
-      return jsonOut({ ok: true, text: text.trim() });
-    }
-
     return jsonOut({ ok: false, error: 'Unknown action: ' + action });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err.message || err) });
