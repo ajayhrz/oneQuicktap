@@ -417,8 +417,14 @@
           const company = (box.querySelector('#exCompany').value || '').trim();
           const agreed = box.querySelector('#exAgree').checked;
 
-          if (!name) return toast('Please enter your full name.');
-          if (!phone) return toast('Please enter your mobile number.');
+          if (name.length < 2) return toast('Please enter a valid full name (at least 2 characters).');
+          const phoneDigits = phone.replace(/\D/g, '');
+          if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+            return toast('Please enter a valid mobile number (10–15 digits).');
+          }
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return toast('Please enter a valid email address.');
+          }
           if (!agreed) return toast('Please agree to share your details for follow-up.');
 
           try {
