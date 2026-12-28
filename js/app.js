@@ -524,9 +524,29 @@
           const lang = useHindi ? 'eng+hin' : 'eng';
           scanStatus.textContent = useHindi ? 'Extracting (English + Hindi)...' : 'Extracting text...';
           try {
-            const [Tesseract, processed] = await Promise.all([loadTesseract(), preprocessCardImage(file, rotDeg)]);
-            const res = await Tesseract.recognize(processed, lang);
-            const rawText = res && res.data ? res.data.text : '';
+            const processed = await preprocessCardImage(file, rotDeg);
+            let rawText = '';
+            const sheetUrl = Auth && Auth.getSheetUrl ? Auth.getSheetUrl() : '';
+            if (sheetUrl && processed instanceof HTMLCanvasElement) {
+              try {
+                const dataUrl = processed.toDataURL('image/jpeg', 0.85);
+                const base64 = dataUrl.split(',')[1] || '';
+                const aiRes = await fetch(sheetUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({ action: 'scanCard', imageBase64: base64, mimeType: 'image/jpeg' }),
+                });
+                const aiJson = await aiRes.json();
+                if (aiJson && aiJson.ok && aiJson.text) rawText = aiJson.text;
+              } catch {
+                /* fallback to Tesseract */
+              }
+            }
+            if (!rawText) {
+              const Tesseract = await loadTesseract();
+              const res = await Tesseract.recognize(processed, lang);
+              rawText = res && res.data ? res.data.text : '';
+            }
             const cleanLines = rawText
               .split(/\r?\n/)
               .map((l) => l.trim())
