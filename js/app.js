@@ -565,6 +565,8 @@
     const hostName = (link.businessName || state.profile.name || 'Host').trim();
     const meetingTitle = (link.title || `Meeting with ${hostName}`).trim();
     const durationMins = Math.max(15, parseInt(link.duration || '30', 10) || 30);
+    const bizStart = link.bizStart || '09:00';
+    const bizEnd = link.bizEnd || '18:00';
     const waDigits = String(link.feedbackPhone || '').replace(/\D/g, '');
     const ownerEmail = (() => {
       const em = state.groups.flatMap((g) => g.links).find((l) => l.type === 'email' && l.email);
@@ -581,6 +583,7 @@
       </div>
       <p style="font-size:.86rem;color:var(--text-secondary)">
         Schedule a <strong>${durationMins}-minute</strong> meeting with <strong>${esc(hostName)}</strong>.
+        <br><span style="font-size:.78rem;color:var(--text-muted)">Business Hours: ${esc(bizStart)} – ${esc(bizEnd)}</span>
       </p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
         <div class="field">
@@ -663,6 +666,18 @@
           }
           if (startMs <= Date.now()) {
             toast('Please choose a future date and time.');
+            return false;
+          }
+          const toMins = (hhmm) => {
+            const [h, m] = String(hhmm).split(':').map(Number);
+            return (h || 0) * 60 + (m || 0);
+          };
+          const reqStartMins = toMins(time);
+          const reqEndMins = reqStartMins + durationMins;
+          const bStartMins = toMins(bizStart);
+          const bEndMins = toMins(bizEnd);
+          if (reqStartMins < bStartMins || reqEndMins > bEndMins) {
+            toast(`Please select a time within business hours (${bizStart}–${bizEnd}).`);
             return false;
           }
           const endMs = startMs + durationMins * 60000;
@@ -1734,6 +1749,10 @@
           return `
             <div class="field"><label>Host / Business Name</label><input class="input" data-f="businessName" value="${esc(draft.businessName)}" placeholder="e.g. Ajay Mishra"></div>
             <div class="field"><label>Duration (minutes)</label><input class="input" data-f="duration" type="number" min="15" step="15" value="${esc(draft.duration || '30')}" placeholder="30"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="field"><label>Business Hours Start</label><input class="input" data-f="bizStart" type="time" value="${esc(draft.bizStart || '09:00')}"></div>
+              <div class="field"><label>Business Hours End</label><input class="input" data-f="bizEnd" type="time" value="${esc(draft.bizEnd || '18:00')}"></div>
+            </div>
             <div class="field"><label>Host WhatsApp Number (optional, for instant booking alerts)</label><input class="input" data-f="feedbackPhone" value="${esc(draft.feedbackPhone)}" placeholder="+91 9876543210"></div>
           `;
         case 'review': {
