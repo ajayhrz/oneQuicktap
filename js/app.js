@@ -311,14 +311,10 @@
                 videoBlock = `<div class="qt-card-video-wrap"><video src="${esc(emb.src)}" controls preload="metadata"></video></div>`;
               }
             }
-            const labelText =
-              l.type === 'appointment'
-                ? `${l.title || S.linkTypeLabel(l.type)} (${l.bizStart || '09:00'}–${l.bizEnd || '18:00'})`
-                : l.title || S.linkTypeLabel(l.type);
             return `
               <button type="button" class="qt-card-link" style="${btnStyle}" data-card-link="${esc(l.id)}">
                 ${iconRight ? '' : iconHtml}
-                <span class="qt-card-link-label" style="text-align:${labelAlign}">${esc(labelText)}</span>
+                <span class="qt-card-link-label" style="text-align:${labelAlign}">${esc(l.title || S.linkTypeLabel(l.type))}</span>
                 ${iconRight ? iconHtml : ''}
               </button>
               ${videoBlock}
@@ -343,11 +339,19 @@
         : `<span class="qt-card-brand-badge">${I.get('brandMark')}<span>${esc(b.customLogoText || 'Quick Tap')}</span></span>`
       : '';
 
+    const apptLink = dataState.groups
+      .flatMap((g) => g.links)
+      .find((l) => l.type === 'appointment' && l.enabled !== false);
+    const bizHoursHtml = apptLink
+      ? `<div class="qt-card-desc" style="color:${esc(d.descriptionColor)};font-size:.78rem;opacity:.85;margin-top:4px">Business Hours: ${esc(apptLink.bizStart || '09:00')} – ${esc(apptLink.bizEnd || '18:00')}</div>`
+      : '';
+
     return `
       <div class="qt-card-canvas" style="max-width:${maxW}">
         <div class="qt-card-avatar ${esc(shape)}" style="border-color:${esc(d.avatarBorderColor || '#d4af37')}">${avatarInner}</div>
         <div class="qt-card-name" style="color:${esc(d.nameColor)}">${esc(p.name || 'Your Name')}</div>
         ${p.showDescription && p.description ? `<div class="qt-card-desc" style="color:${esc(d.descriptionColor)}">${esc(p.description)}</div>` : ''}
+        ${bizHoursHtml}
         ${groupsHtml || `<div style="color:${esc(d.descriptionColor)};opacity:.65;font-size:.86rem;margin-top:14px">Add links to see them appear here.</div>`}
         ${footerBadge ? `<div class="qt-card-footer">${footerBadge}</div>` : ''}
       </div>
