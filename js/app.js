@@ -688,9 +688,19 @@
       case 'email':
         window.location.href = `mailto:${encodeURIComponent(l.email || '')}${l.subject ? '?subject=' + encodeURIComponent(l.subject) : ''}`;
         break;
-      case 'phone':
-        window.location.href = `tel:${String(l.phone || '').replace(/\s+/g, '')}`;
+      case 'phone': {
+        const cleanPhone = String(l.phone || '').replace(/\s+/g, '');
+        if (!cleanPhone) {
+          toast('No phone number configured.');
+          break;
+        }
+        if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+          copyText(cleanPhone, `Phone number copied: ${cleanPhone}`);
+          break;
+        }
+        window.location.href = `tel:${cleanPhone}`;
         break;
+      }
       case 'sms':
         window.location.href = `sms:${String(l.phone || '').replace(/\s+/g, '')}${l.message ? '?body=' + encodeURIComponent(l.message) : ''}`;
         break;
