@@ -652,6 +652,17 @@
           handleLinkAction({ type: 'phone', phone: btn.dataset.phone });
           return;
         }
+        if (act === 'save' && !btn.dataset.target) {
+          const phoneHit = state.groups.flatMap((g) => g.links).find((l) => l.type === 'phone' && l.phone);
+          const emailHit = state.groups.flatMap((g) => g.links).find((l) => l.type === 'email' && l.email);
+          handleLinkAction({
+            type: 'vcard',
+            fullName: state.profile.name || 'Quick Tap Contact',
+            phone: phoneHit ? phoneHit.phone : '',
+            email: emailHit ? emailHit.email : '',
+          });
+          return;
+        }
         const targetId = btn.dataset.target;
         if (targetId) {
           const hit = findLink(targetId);
