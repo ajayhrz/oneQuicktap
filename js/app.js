@@ -348,6 +348,7 @@
     const phoneLink = dataState.groups.flatMap((g) => g.links).find((l) => l.type === 'phone' && l.phone);
     const waLink = dataState.groups.flatMap((g) => g.links).find((l) => /wa\.me|whatsapp/i.test(l.url || ''));
     const vcardLink = dataState.groups.flatMap((g) => g.links).find((l) => l.type === 'vcard');
+    const fallbackPhone = (phoneLink && phoneLink.phone) || (vcardLink && vcardLink.phone) || '';
 
     const bannerHtml = p.banner
       ? `<div class="qt-card-banner"><img src="${esc(p.banner)}" alt="Profile Banner"></div>`
@@ -361,7 +362,7 @@
         ${p.showDescription && p.description ? `<div class="qt-card-desc" style="color:${esc(d.descriptionColor)}">${esc(p.description)}</div>` : ''}
         ${bizHoursHtml}
         <div class="qt-quick-actions">
-          <button type="button" class="qt-quick-btn" data-quick-action="call" data-target="${esc(phoneLink ? phoneLink.id : '')}">${I.get('phone')}<span>Call</span></button>
+          <button type="button" class="qt-quick-btn" data-quick-action="call" data-target="${esc(phoneLink ? phoneLink.id : '')}" data-phone="${esc(fallbackPhone)}">${I.get('phone')}<span>Call</span></button>
           <button type="button" class="qt-quick-btn" data-quick-action="chat" data-target="${esc(waLink ? waLink.id : '')}">${I.get('whatsapp')}<span>Chat</span></button>
           <button type="button" class="qt-quick-btn" data-quick-action="save" data-target="${esc(vcardLink ? vcardLink.id : '')}">${I.get('vcard')}<span>Save</span></button>
           <button type="button" class="qt-quick-btn" data-quick-action="share">${I.get('share')}<span>Share</span></button>
@@ -645,6 +646,10 @@
           } else {
             copyText(shareUrl, 'Profile link copied!');
           }
+          return;
+        }
+        if (act === 'call' && !btn.dataset.target && btn.dataset.phone) {
+          handleLinkAction({ type: 'phone', phone: btn.dataset.phone });
           return;
         }
         const targetId = btn.dataset.target;
